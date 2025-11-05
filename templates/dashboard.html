@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Spam Scanner</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+
+        .header {
+            background: white;
+            padding: 20px 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 28px;
+        }
+
+        .logout-btn {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            font-weight: 500;
+            transition: background 0.3s;
+        }
+
+        .logout-btn:hover {
+            background: #5568d3;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            max-width: 1200px;
+        }
+
+        .tile {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .tile:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .tile-icon {
+            font-size: 40px;
+            margin-bottom: 15px;
+        }
+
+        .tile-label {
+            color: #888;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        .tile-value {
+            color: #333;
+            font-size: 36px;
+            font-weight: 700;
+        }
+
+        .tile:nth-child(1) { border-top: 4px solid #667eea; }
+        .tile:nth-child(2) { border-top: 4px solid #f093fb; }
+        .tile:nth-child(3) { border-top: 4px solid #4facfe; }
+        .tile:nth-child(4) { border-top: 4px solid #43e97b; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 Dashboard</h1>
+        <a href="/logout" class="logout-btn">Logout</a>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="tile">
+            <div class="tile-icon">📧</div>
+            <div class="tile-label">Total Scanned</div>
+            <div class="tile-value">{{ total_scanned }}</div>
+        </div>
+
+        <div class="tile">
+            <div class="tile-icon">🚫</div>
+            <div class="tile-label">Total Spam</div>
+            <div class="tile-value">{{ total_spam }}</div>
+        </div>
+
+        <div class="tile">
+            <div class="tile-icon">🕐</div>
+            <div class="tile-label">Last Scan Time</div>
+            <div class="tile-value">{{ last_scan_time }}</div>
+        </div>
+
+        <div class="tile">
+            <div class="tile-icon">📈</div>
+            <div class="tile-label">Average Confidence</div>
+            <div class="tile-value">{{ average_confidence }}%</div>
+        </div>
+    </div>
+</body>
+</html>
+
+<script>
+  fetch("/api/summary").then(r=>r.json()).then(d=>{
+    // fill elements if they exist
+    const g = id => document.getElementById(id);
+    g("emails-scanned") && (g("emails-scanned").textContent = d.emails_scanned);
+    g("avg-confidence") && (g("avg-confidence").textContent = (d.avg_confidence*100).toFixed(1) + "%");
+    g("spam-ratio") && (g("spam-ratio").textContent = (d.spam_ratio*100).toFixed(1) + "%");
+  });
+
+  async function classifyText() {
+    const text = document.getElementById("sampleText").value || "";
+    const res  = await fetch("/api/classify", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ text })
+    });
+    const out = await res.json();
+    document.getElementById("result").textContent =
+      `Spam probability: ${(out.prob_spam*100).toFixed(1)}% → ${out.label ? "SPAM" : "HAM"}`;
+  }
+</script>

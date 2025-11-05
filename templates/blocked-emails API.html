@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blocked Email Manager with Gmail</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 0.95em;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .gmail-section {
+            background: #fff;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            border: 2px solid #4285f4;
+        }
+
+        .gmail-section h2 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .gmail-logo {
+            width: 30px;
+            height: 30px;
+        }
+
+        .auth-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .auth-status {
+            padding: 15px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .auth-status.connected {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+
+        .auth-status.disconnected {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+        }
+
+        .add-section {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+
+        .add-section h2 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        input[type="email"], input[type="text"] {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        input[type="email"]:focus, input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-google {
+            background: #4285f4;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-google:hover:not(:disabled) {
+            background: #357ae8;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+            padding: 8px 15px;
+            font-size: 0.9em;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: #c0392b;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #5a6268;
+        }
+
+        .gmail-actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .action-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .action-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .action-card h3 {
+            color: #333;
+            font-size: 1em;
+            margin-bottom: 10px;
+        }
+
+        .action-card p {
+            color: #666;
+            font-size: 0.85em;
+            margin-bottom: 15px;
+        }
+
+        .list-section {
+            margin-top: 20px;
+        }
+
+        .list-section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.3em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .count-badge {
+            background: #667eea;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+
+        .email-list {
+            list-style: none;
+        }
+
+        .email-item {
+            background: #f8f9fa;
+            padding: 15px 20px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .email-item:hover {
+            border-color: #667eea;
+            transform: translateX(5px);
+        }
+
+        .email-info {
+            flex: 1;
+        }
+
+        .email-address {
+            font-weight: 600;
+            color: #333;
+            font-size: 1.05em;
+        }
+
+        .email-date {
+            color: #888;
+            font-size: 0.85em;
+            margin-top: 5px;
+        }
+
+        .auto-label {
+            display: inline-block;
+            background: #4caf50;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75em;
+            margin-left: 8px;
+        }
+
+        .gmail-label {
+            display: inline-block;
+            background: #4285f4;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75em;
+            margin-left: 8px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 50px 20px;
+            color: #999;
+        }
+
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .message {
+            padding: 12px 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: none;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .message.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .message.show {
+            display: block;
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .setup-info {
+            background: #fff3cd;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #ffc107;
+            margin-top: 15px;
+            font-size: 0.9em;
+            color: #856404;
+        }
+
+        .setup-info h3 {
+            margin-bottom: 10px;
+            color: #856404;
+        }
+
+        .setup-info ol {
+            margin-left: 20px;
+            margin-top: 10px;
+        }
+
+        .setup-info li {
+            margin-bottom: 5px;
+        }
+
+        .setup-info code {
+            background: #fff;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚫 Blocked Email Manager with Gmail</h1>
+            <p>Manage blocked emails and integrate with your Gmail account</p>
+        </div>
+
+        <div class="content">
+            <div id="message" class="message"></div>
+
+            <!-- Gmail Integration Section -->
+            <div class="gmail-section">
+                <h2>
+                    <svg class="gmail-logo" viewBox="0 0 24 24" fill="none">
+                        <path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L12 9.545l8.073-6.052C21.69 2.28 24 3.434 24 5.457z" fill="#4285f4"/>
+                    </svg>
+                    Gmail Integration
+                </h2>
+
+                <div id="authStatus" class="auth-status disconnected">
+                    <div class="user-info">
+                        <span>Not connected to Gmail</span>
+                    </div>
+                    <button class="btn-google" onclick="handleAuthClick()">
+                        <svg width="18" height="18" viewBox="0 0 18 18">
+                            <path fill="#4285F4" d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.48-1.6 2.04v2.01h2.6a7.8 7.8 0 0 0 2.38-5.88c0-.57-.05-.66-.15-1.18z"/>
+                            <path fill="#34A853" d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2a4.8 4.8 0 0 1-7.18-2.54H1.83v2.07A8 8 0 0 0 8.98 17z"/>
+                            <path fill="#FBBC05" d="M4.5 10.52a4.8 4.8 0 0 1 0-3.04V5.41H1.83a8 8 0 0 0 0 7.18l2.67-2.07z"/>
+                            <path fill="#EA4335" d="M8.98 4.18c1.17 0 2.23.4 3.06 1.2l2.3-2.3A8 8 0 0 0 1.83 5.4L4.5 7.49a4.77 4.77 0 0 1 4.48-3.3z"/>
+                        </svg>
+                        Connect Gmail
+                    </button>
+                </div>
+
+                <div id="gmailActions" class="gmail-actions" style="display: none;">
+                    <div class="action-card">
+                        <h3>📥 Scan Inbox</h3>
+                        <p>Scan recent emails for suspicious senders</p>
+                        <button class="btn-primary" onclick="scanInbox()">Scan Now</button>
+                    </div>
+                    <div class="action-card">
+                        <h3>🔍 Check Sender</h3>
+                        <p>Check if a specific sender is blocked</p>
+                        <button class="btn-primary" onclick="showCheckSender()">Check</button>
+                    </div>
+                    <div class="action-card">
+                        <h3>🗑️ Auto-Filter</h3>
+                        <p>Create Gmail filters for blocked emails</p>
+                        <button class="btn-primary" onclick="createFilters()">Create Filters</button>
+                    </div>
+                    <div class="action-card">
+                        <h3>🎯 Advanced Scan</h3>
+                        <p>Deep analysis with spam scoring</p>
+                        <button class="btn-primary" onclick="advancedScan()">Advanced Scan</button>
+                    </div>
+                </div>
+
+                <div class="setup-info">
+                    <h3>⚙️ Setup Instructions</h3>
+                    <p>To use Gmail integration, you need to set up Google OAuth credentials:</p>
+                    <ol>
+                        <li>Go to <a href="https://console.cloud.google.com" target="_blank">Google Cloud Console</a></li>
+                        <li>Create a new project or select an existing one</li>
+                        <li>Enable the Gmail API</li>
+                        <li>Create OAuth 2.0 credentials (Web application)</li>
+                        <li>Add <code>http://localhost</code> or your domain to authorized origins</li>
+                        <li>Copy your Client ID and paste it in the code below (line with CLIENT_ID)</li>
+                    </ol>
+                    <p style="margin-top: 10px;"><strong>Note:</strong> Replace <code>YOUR_CLIENT_ID_HERE</code> in the script section with your actual Client ID.</p>
+                </div>
+            </div>
+
+            <!-- Manual Add Section -->
+            <div class="add-section">
+                <h2>Add Blocked Email</h2>
+                <div class="input-group">
+                    <input type="email" id="emailInput" placeholder="Enter email address (e.g., spam@example.com)" required>
+                    <button class="btn-primary" onclick="addEmail()">Add Email</button>
+                </div>
+            </div>
+
+            <!-- Blocked Emails List -->
+            <div class="list-section">
+                <h2>
+                    Blocked Emails
+                    <span class="count-badge" id="emailCount">0</span>
+                </h2>
+                
+                <!-- List Management Buttons -->
+                <div style="margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button class="btn-primary" onclick="searchBlockedEmails()" style="padding: 8px 15px; font-size: 0.9em;">
+                        🔍 Search
+                    </button>
+                    <button class="btn-primary" onclick="exportBlockedList()" style="padding: 8px 15px; font-size: 0.9em;">
+                        📥 Export
+                    </button>
+                    <button class="btn-primary" onclick="importBlockedList()" style="padding: 8px 15px; font-size: 0.9em;">
+                        📤 Import
+                    </button>
+                    <button class="btn-danger" onclick="clearAllBlocked()" style="padding: 8px 15px; font-size: 0.9em;">
+                        🗑️ Clear All
+                    </button>
+                </div>
+
+                <ul class="email-list" id="emailList">
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        </svg>
+                        <p>No blocked emails yet. Add one above to get started.</p>
+                    </div>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Google API Script -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    <script>
+        // Google OAuth Client ID
+        const CLIENT_ID = '191676470181-l0m8lnf7ighcrstv698gethrq32m24k1.apps.googleusercontent.com';
+        const API_KEY = ''; // Optional, for some API calls
+        const DISCOVERY_DOC = 'https://www.googleapis.com/discovery/v1/apis/gmail/v1/rest';
+        const SCOPES = 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.settings.basic';
+
+        const STORAGE_KEY = 'blocked-emails';
+        let tokenClient;
+        let gapiInited = false;
+        let gisInited = false;
+        let accessToken = null;
+
+        // Initialize Google API
+        function gapiLoaded() {
+            gapi.load('client', initializeGapiClient);
+        }
+
+        async function initializeGapiClient() {
+            await gapi.client.init({
+                apiKey: API_KEY,
+                discoveryDocs: [DISCOVERY_DOC],
+            });
+            gapiInited = true;
+        }
+
+        function gisLoaded() {
+            tokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: CLIENT_ID,
+                scope: SCOPES,
+                callback: '', // defined later
+            });
+            gisInited = true;
+        }
+
+        // Handle authentication
+        function handleAuthClick() {
+            if (CLIENT_ID === 'YOUR_CLIENT_ID_HERE.apps.googleusercontent.com') {
+                showMessage('Please set up your Google OAuth Client ID first. See setup instructions above.', 'error');
+                return;
+            }
+
+            tokenClient.callback = async (resp) => {
+                if (resp.error !== undefined) {
+                    showMessage('Authentication failed: ' + resp.error, 'error');
+                    return;
+                }
+                accessToken = gapi.client.getToken().access_token;
+                await updateAuthStatus(true);
+                showMessage('Successfully connected to Gmail!', 'success');
+            };
+
+            if (gapi.client.getToken() === null) {
+                tokenClient.requestAccessToken({prompt: 'consent'});
+            } else {
+                tokenClient.requestAccessToken({prompt: ''});
+            }
+        }
+
+        function handleSignoutClick() {
+            const token = gapi.client.getToken();
+            if (token !== null) {
+                google.accounts.oauth2.revoke(token.access_token);
+                gapi.client.setToken('');
+                accessToken = null;
+                updateAuthStatus(false);
+                showMessage('Disconnected from Gmail', 'info');
+            }
+        }
+
+        async function updateAuthStatus(isConnected) {
+            const statusEl = document.getElementById('authStatus');
+            const actionsEl = document.getElementById('gmailActions');
+
+            if (isConnected) {
+                try {
+                    const response = await gapi.client.gmail.users.getProfile({
+                        userId: 'me'
+                    });
+                    const email = response.result.emailAddress;
+                    
+                    statusEl.className = 'auth-status connected';
+                    statusEl.innerHTML = `
+                        <div class="user-info">
+                            <span>✅ Connected: ${email}</span>
+                        </div>
+                        <button class="btn-secondary" onclick="handleSignoutClick()">Disconnect</button>
+                    `;
+                    actionsEl.style.display = 'grid';
+                } catch (err) {
+                    console.error('Error getting profile:', err);
+                }
+            } else {
+                statusEl.className = 'auth-status disconnected';
+                statusEl.innerHTML = `
+                    <div class="user-info">
+                        <span>Not connected to Gmail</span>
+                    </div>
+                    <button class="btn-google" onclick="handleAuthClick()">
+                        <svg width="18" height="18" viewBox="0 0 18 18">
+                            <path fill="#4285F4" d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.48-1.6 2.04v2.01h2.6a7.8 7.8 0 0 0 2.38-5.88c0-.57-.05-.66-.15-1.18z"/>
+                            <path fill="#34A853" d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2a4.8 4.8 0 0 1-7.18-2.54H1.83v2.07A8 8 0 0 0 8.98 17z"/>
+                            <path fill="#FBBC05" d="M4.5 10.52a4.8 4.8 0 0 1 0-3.04V5.41H1.83a8 8 0 0 0 0 7.18l2.67-2.07z"/>
+                            <path fill="#EA4335" d="M8.98 4.18c1.17 0 2.23.4 3.06 1.2l2.3-2.3A8 8 0 0 0 1.83 5.4L4.5 7.49a4.77 4.77 0 0 1 4.48-3.3z"/>
+                        </svg>
+                        Connect Gmail
+                    </button>
+                `;
+                actionsEl.style.display = 'none';
+            }
+        }
+
+        // Scan inbox for suspicious emails
+        async function scanInbox() {
+            if (!accessToken) {
+                showMessage('Please connect to Gmail first', 'error');
+                return;
+            }
+
+            showMessage('Scanning inbox...', 'info');
+
+            try {
+                const response = await gapi.client.gmail.users.messages.list({
+                    userId: 'me',
+                    maxResults: 50,
+                    q: 'in:inbox'
+                });
+
+                const messages = response.result.messages || [];
+                let newBlocked = 0;
+
+                for (const message of messages.slice(0, 20)) {
+                    const details = await gapi.client.gmail.users.messages.get({
+                        userId: 'me',
+                        id: message.id,
+                        format: 'metadata',
+                        metadataHeaders: ['From']
+                    });
+
+                    const fromHeader = details.result.payload.headers.find(h => h.name === 'From');
+                    if (fromHeader) {
+                        const emailMatch = fromHeader.value.match(/<(.+?)>/);
+                        const email = emailMatch ? emailMatch[1] : fromHeader.value;
+                        
+                        // Simple spam detection (you can enhance this)
+                        if (email.includes('noreply') || email.includes('spam') || email.includes('promo')) {
+                            const emails = getBlockedEmails();
+                            if (!emails.some(item => item.email === email.toLowerCase())) {
+                                emails.push({
+                                    email: email.toLowerCase(),
+                                    added_at: new Date().toLocaleString(),
+                                    source: 'gmail-scan'
+                                });
+                                saveBlockedEmails(emails);
+                                newBlocked++;
+                            }
+                        }
+                    }
+                }
+
+                loadEmails();
+                showMessage(`Scan complete! Found ${newBlocked} new suspicious email(s)`, 'success');
+            } catch (err) {
+                console.error('Error scanning inbox:', err);
+                showMessage('Error scanning inbox: ' + err.message, 'error');
+            }
+        }
+
+        // Check specific sender
+        function showCheckSender() {
+            const email = prompt('Enter email address to check:');
+            if (!email) return;
+
+            const emails = getBlockedEmails();
+            const blocked = emails.find(item => item.email === email.toLowerCase());
+
+            if (blocked) {
+                showMessage(`✅ ${email} is in your blocked list (added ${blocked.added_at})`, 'info');
+            } else {
+                showMessage(`${email} is not blocked`, 'info');
+            }
+        }
+
+        // Create Gmail filters
+        async function createFilters() {
+            if (!accessToken) {
+                showMessage('Please connect to Gmail first', 'error');
+                return;
+            }
+
+            const emails = getBlockedEmails();
+            if (emails.length === 0) {
+                showMessage('No blocked emails to create filters for', 'error');
+                return;
+            }
+
+            showMessage('Gmail filters must be created manually. Visit Gmail Settings > Filters to set up rules for blocking these addresses.', 'info');
+        }
+
+        // Storage functions
+        function getBlockedEmails() {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                return stored ? JSON.parse(stored) : [];
+            } catch (e) {
+                console.error('Storage error:', e);
+                return [];
+            }
+        }
+
+        function saveBlockedEmails(emails) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(emails));
+                return true;
+            } catch (e) {
+                console.error('Storage error:', e);
+                showMessage('Failed to save to storage', 'error');
+                return false;
+            }
+        }
+
+        function validateEmail(email) {
+            const pattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+            return pattern.test(email);
+        }
+
+        function showMessage(text, type) {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = text;
+            messageEl.className = `message ${type} show`;
+            setTimeout(() => {
+                messageEl.classList.remove('show');
+            }, 5000);
+        }
+
+        function updateCount() {
+            const emails = getBlockedEmails();
+            document.getElementById('emailCount').textContent = emails.length;
+        }
+
+        function loadEmails() {
+            const emails = getBlockedEmails();
+            const listEl = document.getElementById('emailList');
+            
+            if (emails.length === 0) {
+                listEl.innerHTML = `
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        </svg>
+                        <p>No blocked emails yet. Add one above to get started.</p>
+                    </div>
+                `;
+            } else {
+                listEl.innerHTML = emails.map(item => `
+                    <li class="email-item">
+                        <div class="email-info">
+                            <div class="email-address">
+                                ${escapeHtml(item.email)}
+                                ${item.source === 'gmail-scan' ? '<span class="gmail-label">GMAIL</span>' : ''}
+                                ${item.auto ? '<span class="auto-label">AUTO</span>' : ''}
+                            </div>
+                            <div class="email-date">Added: ${item.added_at}</div>
+                        </div>
+                        <button class="btn-danger" onclick="removeEmail('${escapeHtml(item.email)}')">Remove</button>
+                    </li>
+                `).join('');
+            }
+            updateCount();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function addEmail() {
+            const input = document.getElementById('emailInput');
+            const email = input.value.trim().toLowerCase();
+
+            if (!email) {
+                showMessage('Please enter an email address', 'error');
+                return;
+            }
+
+            if (!validateEmail(email)) {
+                showMessage('Invalid email format', 'error');
+                return;
+            }
+
+            const emails = getBlockedEmails();
+            
+            if (emails.some(item => item.email === email)) {
+                showMessage('Email is already blocked', 'error');
+                return;
+            }
+
+            emails.push({
+                email: email,
+                added_at: new Date().toLocaleString(),
+                source: 'manual'
+            });
+
+            if (saveBlockedEmails(emails)) {
+                showMessage(`${email} has been blocked`, 'success');
+                input.value = '';
+                loadEmails();
+            }
+        }
+
+        function removeEmail(email) {
+            if (!confirm(`Remove ${email} from blocked list?`)) {
+                return;
+            }
+
+            const emails = getBlockedEmails();
+            const filtered = emails.filter(item => item.email !== email);
+
+            if (saveBlockedEmails(filtered)) {
+                showMessage(`${email} has been removed`, 'success');
+                loadEmails();
+            }
+        }
+
+        document.getElementById('emailInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                addEmail();
+            }
+        });
+
+        // Block sender from specific message
+        async function blockFromMessage(messageId) {
+            if (!accessToken) {
+                showMessage('Please connect to Gmail first', 'error');
+                return;
+            }
+
+            try {
+                const message = await gapi.client.gmail.users.messages.get({
+                    userId: 'me',
+                    id: messageId,
+                    format: 'metadata',
+                    metadataHeaders: ['From']
+                });
+
+                const fromHeader = message.result.payload.headers.find(h => h.name === 'From');
+                if (fromHeader) {
+                    const emailMatch = fromHeader.value.match(/<(.+?)>/);
+                    const email = emailMatch ? emailMatch[1] : fromHeader.value;
+                    
+                    const emails = getBlockedEmails();
+                    if (!emails.some(item => item.email === email.toLowerCase())) {
+                        emails.push({
+                            email: email.toLowerCase(),
+                            added_at: new Date().toLocaleString(),
+                            source: 'gmail-message'
+                        });
+                        saveBlockedEmails(emails);
+                        loadEmails();
+                        showMessage(`Blocked ${email}`, 'success');
+                    } else {
+                        showMessage(`${email} is already blocked`, 'info');
+                    }
+                }
+            } catch (err) {
+                console.error('Error blocking sender:', err);
+                showMessage('Error blocking sender: ' + err.message, 'error');
+            }
+        }
+
+        // Export blocked list
+        function exportBlockedList() {
+            const emails = getBlockedEmails();
+            if (emails.length === 0) {
+                showMessage('No blocked emails to export', 'error');
+                return;
+            }
+
+            const dataStr = JSON.stringify(emails, null, 2);
+            const dataBlob = new Blob([dataStr], {type: 'application/json'});
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `blocked-emails-${new Date().toISOString().split('T')[0]}.json`;
+            link.click();
+            URL.revokeObjectURL(url);
+            showMessage('Blocked list exported successfully', 'success');
+        }
+
+        // Import blocked list
+        function importBlockedList() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'application/json';
+            input.onchange = function(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    try {
+                        const imported = JSON.parse(event.target.result);
+                        if (!Array.isArray(imported)) {
+                            showMessage('Invalid file format', 'error');
+                            return;
+                        }
+
+                        const current = getBlockedEmails();
+                        let addedCount = 0;
+
+                        imported.forEach(item => {
+                            if (item.email && !current.some(e => e.email === item.email)) {
+                                current.push({
+                                    email: item.email,
+                                    added_at: item.added_at || new Date().toLocaleString(),
+                                    source: item.source || 'imported'
+                                });
+                                addedCount++;
+                            }
+                        });
+
+                        saveBlockedEmails(current);
+                        loadEmails();
+                        showMessage(`Imported ${addedCount} new blocked email(s)`, 'success');
+                    } catch (err) {
+                        showMessage('Error importing file: ' + err.message, 'error');
+                    }
+                };
+                reader.readAsText(file);
+            };
+            input.click();
+        }
+
+        // Clear all blocked emails
+        function clearAllBlocked() {
+            const emails = getBlockedEmails();
+            if (emails.length === 0) {
+                showMessage('No blocked emails to clear', 'info');
+                return;
+            }
+
+            if (confirm(`Are you sure you want to remove all ${emails.length} blocked email(s)?`)) {
+                saveBlockedEmails([]);
+                loadEmails();
+                showMessage('All blocked emails have been cleared', 'success');
+            }
+        }
+
+        // Search blocked emails
+        function searchBlockedEmails() {
+            const query = prompt('Search blocked emails:');
+            if (!query) return;
+
+            const emails = getBlockedEmails();
+            const results = emails.filter(item => 
+                item.email.toLowerCase().includes(query.toLowerCase())
+            );
+
+            if (results.length === 0) {
+                showMessage(`No results found for "${query}"`, 'info');
+            } else {
+                showMessage(`Found ${results.length} result(s) for "${query}"`, 'success');
+                // Highlight results in the list
+                const listEl = document.getElementById('emailList');
+                listEl.innerHTML = results.map(item => `
+                    <li class="email-item" style="border-color: #4caf50;">
+                        <div class="email-info">
+                            <div class="email-address">
+                                ${escapeHtml(item.email)}
+                                ${item.source === 'gmail-scan' ? '<span class="gmail-label">GMAIL</span>' : ''}
+                                ${item.auto ? '<span class="auto-label">AUTO</span>' : ''}
+                            </div>
+                            <div class="email-date">Added: ${item.added_at}</div>
+                        </div>
+                        <button class="btn-danger" onclick="removeEmail('${escapeHtml(item.email)}')">Remove</button>
+                    </li>
+                `).join('');
+            }
+        }
+
+        // Check if email is in Gmail contacts
+        async function checkInContacts(email) {
+            if (!accessToken) {
+                return false;
+            }
+
+            try {
+                // Note: This requires People API to be enabled
+                const response = await fetch(
+                    `https://people.googleapis.com/v1/people:searchContacts?query=${encodeURIComponent(email)}&readMask=emailAddresses`,
+                    {
+                        headers: {
+                            'Authorization': `Bearer ${accessToken}`
+                        }
+                    }
+                );
+                const data = await response.json();
+                return data.results && data.results.length > 0;
+            } catch (err) {
+                console.error('Error checking contacts:', err);
+                return false;
+            }
+        }
+
+        // Advanced scan with spam score
+        async function advancedScan() {
+            if (!accessToken) {
+                showMessage('Please connect to Gmail first', 'error');
+                return;
+            }
+
+            showMessage('Performing advanced scan...', 'info');
+
+            try {
+                const response = await gapi.client.gmail.users.messages.list({
+                    userId: 'me',
+                    maxResults: 100,
+                    q: 'in:inbox newer_than:7d'
+                });
+
+                const messages = response.result.messages || [];
+                let analyzed = 0;
+                let blocked = 0;
+
+                for (const message of messages) {
+                    const details = await gapi.client.gmail.users.messages.get({
+                        userId: 'me',
+                        id: message.id,
+                        format: 'full'
+                    });
+
+                    const headers = details.result.payload.headers;
+                    const fromHeader = headers.find(h => h.name === 'From');
+                    const subjectHeader = headers.find(h => h.name === 'Subject');
+                    
+                    if (fromHeader) {
+                        const emailMatch = fromHeader.value.match(/<(.+?)>/);
+                        const email = emailMatch ? emailMatch[1] : fromHeader.value;
+                        const subject = subjectHeader ? subjectHeader.value : '';
+                        
+                        // Calculate spam score
+                        let spamScore = 0;
+                        
+                        // Check various spam indicators
+                        if (email.includes('noreply')) spamScore += 2;
+                        if (email.includes('no-reply')) spamScore += 2;
+                        if (email.includes('promo')) spamScore += 3;
+                        if (email.includes('marketing')) spamScore += 3;
+                        if (email.includes('newsletter')) spamScore += 1;
+                        if (subject.toLowerCase().includes('urgent')) spamScore += 2;
+                        if (subject.toLowerCase().includes('act now')) spamScore += 3;
+                        if (subject.toLowerCase().includes('click here')) spamScore += 3;
+                        if (subject.toLowerCase().includes('free')) spamScore += 2;
+                        if (subject.toLowerCase().includes('winner')) spamScore += 3;
+                        if (subject.match(/\$\$+/)) spamScore += 2;
+                        
+                        analyzed++;
+                        
+                        // Block if spam score is high
+                        if (spamScore >= 5) {
+                            const emails = getBlockedEmails();
+                            if (!emails.some(item => item.email === email.toLowerCase())) {
+                                emails.push({
+                                    email: email.toLowerCase(),
+                                    added_at: new Date().toLocaleString(),
+                                    source: 'advanced-scan',
+                                    spamScore: spamScore
+                                });
+                                saveBlockedEmails(emails);
+                                blocked++;
+                            }
+                        }
+                    }
+                }
+
+                loadEmails();
+                showMessage(`Advanced scan complete! Analyzed ${analyzed} emails, blocked ${blocked} suspicious sender(s)`, 'success');
+            } catch (err) {
+                console.error('Error in advanced scan:', err);
+                showMessage('Error in advanced scan: ' + err.message, 'error');
+            }
+        }
+
+        // Initialize
+        window.onload = function() {
+            loadEmails();
+            
+            // Load Google API
+            const script1 = document.createElement('script');
+            script1.src = 'https://apis.google.com/js/api.js';
+            script1.onload = gapiLoaded;
+            document.body.appendChild(script1);
+
+            const script2 = document.createElement('script');
+            script2.src = 'https://accounts.google.com/gsi/client';
+            script2.onload = gisLoaded;
+            document.body.appendChild(script2);
+        };
+    </script>
+</body>
+</html>
