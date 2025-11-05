@@ -1,0 +1,9 @@
+# Python cache and virtual env
+__pycache__/
+*.pyc
+.venv/
+
+# IDE/project settings
+.idea/
+.vscode/
+.tmp.driveupload/
