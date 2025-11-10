@@ -1,9 +1,27 @@
-# Python cache and virtual env
+# ===== Python =====
 __pycache__/
 *.pyc
 .venv/
+.env
+*.pyo
+*.pyd
 
-# IDE/project settings
+# ===== Flask/ML Artifacts =====
+*.joblib
+*.pkl
+*.accdb        # Access database files (they’re large + local)
+instance/
+*.sqlite3
+*.db
+
+# ===== IDE/Editor =====
 .idea/
 .vscode/
 .tmp.driveupload/
+
+# ===== OS/system junk =====
+.DS_Store
+Thumbs.db
+
+# ===== Temporary folders =====
+tmp/
