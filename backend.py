@@ -323,6 +323,125 @@ def outlook_callback():
     desc = result.get("error_description", "No description from Microsoft.")
     return f"Microsoft sign-in failed: {error}<br><br>{desc}", 400
 
+@app.route("/api/outlook/scan", methods=["POST"])
+def outlook_scan():
+    if 'username' not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    # Same token flow as /api/outlook/me
+    access_token = session.get("ms_access_token")
+    if not access_token:
+        return jsonify({"error": "Outlook not connected"}), 400
+
+    headers = {"Authorization": f"Bearer {access_token}"}
+    params = {
+        "$top": 20,  # last 20 messages for now
+        "$select": "id,subject,from,receivedDateTime,bodyPreview"
+    }
+
+    graph_url = "https://graph.microsoft.com/v1.0/me/messages"
+    res = requests.get(graph_url, headers=headers, params=params)
+
+    print("GRAPH /me/messages STATUS:", res.status_code)
+    print("GRAPH /me/messages BODY:", res.text[:500])  # trimmed, just for debug
+
+    if res.status_code != 200:
+        return jsonify({
+            "error": "Graph request failed",
+            "status": res.status_code,
+            "details": res.text
+        }), 500
+
+    raw_messages = res.json().get("value", [])
+
+    # --- Run ML + update DB stats ---
+    conn = get_db()
+    cursor = conn.cursor()
+
+    scan_time = datetime.now().strftime("%I:%M %p")
+
+    inbox_scanned = 0
+    inbox_spam = 0
+    classified_messages = []
+
+    for m in raw_messages:
+        subject = (m.get("subject") or "").strip()
+        preview = (m.get("bodyPreview") or "").strip()
+        text_for_model = f"{subject}\n\n{preview}"
+
+        # ML prediction
+        prob_spam = float(spam_model.predict_proba([text_for_model])[0])
+        is_spam = prob_spam >= 0.5
+        confidence = round(prob_spam * 100.0, 2)
+
+        # Log into scan_history
+        cursor.execute(
+            """
+            INSERT INTO scan_history (scan_time, is_spam, confidence)
+            VALUES (?, ?, ?)
+            """,
+            (scan_time, int(is_spam), confidence),
+        )
+
+        inbox_scanned += 1
+        if is_spam:
+            inbox_spam += 1
+
+        classified_messages.append({
+            "id": m.get("id"),
+            "from": (m.get("from") or {}).get("emailAddress", {}).get("address"),
+            "subject": subject,
+            "received": m.get("receivedDateTime"),
+            "prob_spam": prob_spam,
+            "is_spam": is_spam,
+        })
+
+    # Update scan_stats based on history
+    cursor.execute("SELECT * FROM scan_stats ORDER BY id DESC LIMIT 1")
+    current_stats = cursor.fetchone()
+
+    if current_stats:
+        new_total_scanned = current_stats["total_scanned"] + inbox_scanned
+        new_total_spam = current_stats["total_spam"] + inbox_spam
+        stats_row_id = current_stats["id"]
+    else:
+        new_total_scanned = inbox_scanned
+        new_total_spam = inbox_spam
+        cursor.execute(
+            """
+            INSERT INTO scan_stats (total_scanned, total_spam, last_scan_time, average_confidence)
+            VALUES (?, ?, ?, ?)
+            """,
+            (0, 0, scan_time, 0.0),
+        )
+        stats_row_id = cursor.lastrowid
+
+    cursor.execute("SELECT AVG(confidence) AS avg_conf FROM scan_history")
+    avg_row = cursor.fetchone()
+    new_avg_confidence = round(avg_row["avg_conf"], 2) if avg_row["avg_conf"] else 0.0
+
+    cursor.execute(
+        """
+        UPDATE scan_stats
+        SET total_scanned = ?, total_spam = ?, last_scan_time = ?, average_confidence = ?
+        WHERE id = ?
+        """,
+        (new_total_scanned, new_total_spam, scan_time, new_avg_confidence, stats_row_id),
+    )
+
+    conn.commit()
+    conn.close()
+
+    stats = get_dashboard_stats()
+
+    return jsonify({
+        "success": True,
+        "status": 200,
+        "emails_scanned": inbox_scanned,
+        "spam_found": inbox_spam,
+        "stats": stats,
+        "messages": classified_messages
+    })
 
 # -------------------------------
 # API: stats & summary
