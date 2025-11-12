@@ -271,30 +271,22 @@ def connect():
     # Optional: require login first
     if 'username' not in session:
         return redirect(url_for('login'))
-    return render_template("API Connection.html")  # rename to "connect.html" if you prefer
+    return render_template("connect.html")  # rename to "connect.html" if you prefer
 
 @app.route('/api/scan', methods=['POST'])
 def add_scan():
-    """Run ML on an email, log the result, and update dashboard stats."""
-    if 'username' not in session:
-        return jsonify({'error': 'Unauthorized'}), 401
+    # ... compute stats, update DB ...
+    return jsonify({
+        'success': True,
+        'message': 'Scan added successfully',
+        'stats': get_dashboard_stats(),
+        'model_output': {
+            'prob_spam': prob_spam,
+            'label': int(is_spam),
+            'threshold': threshold
+        }
+    })
 
-    data = request.get_json()
-    if not data or 'text' not in data:
-        return jsonify({'error': 'Missing required field: text'}), 400
-
-    text = data['text']
-    threshold = float(data.get('threshold', 0.5))
-
-    # --- ML prediction (0..1) ---
-    prob_spam = spam_model.predict_proba([text])[0]
-    is_spam = prob_spam >= threshold
-    confidence = round(prob_spam * 100.0, 2)  # store as 0–100 to match your schema/seed
-
-    scan_time = datetime.now().strftime('%I:%M %p')
-
-    conn = get_db()
-    cursor = conn.cursor()
 
     # 1) log to scan_history
     cursor.execute('''
