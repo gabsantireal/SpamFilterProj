@@ -171,6 +171,26 @@
         </div>
     </section>
 
+    <!-- === Model Evaluation Charts === -->
+    <section style="margin-top:24px;">
+        <h2 style="font-size:18px; margin-bottom:10px;">Model Evaluation (scikit-learn)</h2>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
+            <div style="background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
+                <h3 style="margin:0 0 8px 0; font-size:16px;">ROC Curve</h3>
+                <img id="rocImg" src="/charts/roc.png" style="width:100%; border-radius:8px;" alt="ROC Curve">
+            </div>
+            <div style="background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
+                <h3 style="margin:0 0 8px 0; font-size:16px;">Precision–Recall</h3>
+                <img id="prImg" src="/charts/pr.png" style="width:100%; border-radius:8px;" alt="Precision–Recall">
+            </div>
+            <div style="background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
+                <h3 style="margin:0 0 8px 0; font-size:16px;">Confusion Matrix</h3>
+                <img id="cmImg" src="/charts/confusion.png" style="width:100%; border-radius:8px;"
+                    alt="Confusion Matrix">
+            </div>
+        </div>
+    </section>
+
     <script>
         async function refreshTilesIfSupported() {
             try {

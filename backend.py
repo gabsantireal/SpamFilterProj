@@ -1,6 +1,13 @@
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify
 from datetime import datetime
 from ml.serve import SpamModel
+from io import BytesIO
+from flask import send_file
+import matplotlib
+matplotlib.use("Agg")  # render images on server
+import matplotlib.pyplot as plt
+import pandas as pd
+from sklearn.metrics import roc_curve, auc, precision_recall_curve, ConfusionMatrixDisplay
 import os
 import sqlite3
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -69,6 +76,14 @@ def init_db():
         conn.commit()
         conn.close()
 
+def _load_eval_data():
+    df = pd.read_csv("data/val.csv")  # expects columns: text,label
+    X = df["text"].astype(str).tolist()
+    y = df["label"].astype(int).to_numpy()
+    y_score = spam_model.predict_proba(X)           # 0..1
+    y_pred  = (y_score >= 0.5).astype(int)
+    return y, y_score, y_pred
+
 def get_dashboard_stats():
     conn = get_db()
     cursor = conn.cursor()
@@ -92,7 +107,42 @@ def get_dashboard_stats():
 
 # Initialize database on startup
 init_db()
+
 spam_model = SpamModel()
+
+@app.route('/charts/roc.png')
+def chart_roc():
+    y, y_score, _ = _load_eval_data()
+    fpr, tpr, _ = roc_curve(y, y_score)
+    roc_auc = auc(fpr, tpr)
+    fig, ax = plt.subplots(figsize=(4,4), dpi=150)
+    ax.plot(fpr, tpr, label=f"AUC = {roc_auc:.3f}")
+    ax.plot([0,1],[0,1],'--',alpha=.4)
+    ax.set_xlabel("False Positive Rate"); ax.set_ylabel("True Positive Rate")
+    ax.set_title("ROC Curve"); ax.legend(loc="lower right")
+    buf = BytesIO(); plt.tight_layout(); fig.savefig(buf, format='png'); plt.close(fig); buf.seek(0)
+    return send_file(buf, mimetype='image/png')
+
+@app.route('/charts/pr.png')
+def chart_pr():
+    y, y_score, _ = _load_eval_data()
+    precision, recall, _ = precision_recall_curve(y, y_score)
+    pr_auc = auc(recall, precision)
+    fig, ax = plt.subplots(figsize=(4,4), dpi=150)
+    ax.plot(recall, precision, label=f"AP = {pr_auc:.3f}")
+    ax.set_xlabel("Recall"); ax.set_ylabel("Precision")
+    ax.set_title("Precision–Recall Curve"); ax.legend(loc="lower left")
+    buf = BytesIO(); plt.tight_layout(); fig.savefig(buf, format='png'); plt.close(fig); buf.seek(0)
+    return send_file(buf, mimetype='image/png')
+
+@app.route('/charts/confusion.png')
+def chart_confusion():
+    y, _, y_pred = _load_eval_data()
+    fig, ax = plt.subplots(figsize=(4,4), dpi=150)
+    ConfusionMatrixDisplay.from_predictions(y, y_pred, display_labels=["Ham","Spam"], cmap="Blues", ax=ax)
+    ax.set_title("Confusion Matrix")
+    buf = BytesIO(); plt.tight_layout(); fig.savefig(buf, format='png'); plt.close(fig); buf.seek(0)
+    return send_file(buf, mimetype='image/png')
 
 @app.route('/')
 def index():
@@ -140,7 +190,6 @@ def dashboard():
 def logout():
     session.pop('username', None)
     return render_template('logged_out.html')
-
 
 # API Endpoints
 
