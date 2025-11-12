@@ -77,12 +77,31 @@ def init_db():
         conn.close()
 
 def _load_eval_data():
-    df = pd.read_csv("data/val.csv")  # expects columns: text,label
+    import pandas as pd
+
+    df = pd.read_csv("data/val.csv")
+
+    # text column is still named 'text'
     X = df["text"].astype(str).tolist()
-    y = df["label"].astype(int).to_numpy()
-    y_score = spam_model.predict_proba(X)           # 0..1
+
+    # your label column is named 'spam'
+    # accept 1/0 or words like "spam"/"ham", trim spaces just in case
+    lbl = df["spam"]
+
+    if lbl.dtype.kind in "iu":  # int/unsigned
+        y = lbl.astype(int).to_numpy()
+    else:
+        y = (
+            lbl.astype(str).str.strip().str.lower()
+              .map({"1": 1, "0": 0, "spam": 1, "ham": 0})
+              .astype(int)
+              .to_numpy()
+        )
+
+    y_score = spam_model.predict_proba(X)        # probabilities in [0,1]
     y_pred  = (y_score >= 0.5).astype(int)
     return y, y_score, y_pred
+
 
 def get_dashboard_stats():
     conn = get_db()
@@ -246,6 +265,13 @@ def blocked():
     if 'username' not in session:
         return redirect(url_for('login'))
     return render_template('blocked.html')
+
+@app.route("/connect")
+def connect():
+    # Optional: require login first
+    if 'username' not in session:
+        return redirect(url_for('login'))
+    return render_template("API Connection.html")  # rename to "connect.html" if you prefer
 
 @app.route('/api/scan', methods=['POST'])
 def add_scan():
