@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connect to Outlook - Email Manager</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 80px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            animation: slideUp 0.5s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hero-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 50px 40px;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-section::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            animation: pulse 4s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .logo-icon {
+            font-size: 70px;
+            margin-bottom: 20px;
+            display: inline-block;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .hero-section h1 {
+            font-size: 2.2em;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .hero-section p {
+            font-size: 1.1em;
+            opacity: 0.95;
+            line-height: 1.5;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .status-card {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            border: 2px solid #dee2e6;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .status-card.connected {
+            background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+            border-color: #28a745;
+        }
+
+        .status-card.disconnected {
+            background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
+            border-color: #ffc107;
+        }
+
+        .status-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        .status-text {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .status-subtext {
+            color: #666;
+            font-size: 0.95em;
+        }
+
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        button {
+            padding: 18px 30px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.5s, height 0.5s;
+        }
+
+        button:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        button span {
+            position: relative;
+            z-index: 1;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .btn-outlook {
+            background: linear-gradient(135deg, #0078d4 0%, #106ebe 100%);
+            color: white;
+            box-shadow: 0 6px 20px rgba(0, 120, 212, 0.4);
+            font-size: 1.2em;
+            padding: 22px 35px;
+        }
+
+        .btn-outlook:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(0, 120, 212, 0.5);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.5);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(108, 117, 125, 0.3);
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(108, 117, 125, 0.4);
+        }
+
+        .btn-outline {
+            background: white;
+            color: #667eea;
+            border: 3px solid #667eea;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-outline:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 30px 0;
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            height: 2px;
+            background: linear-gradient(to right, transparent, #ddd, transparent);
+        }
+
+        .divider span {
+            padding: 0 20px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 25px;
+            margin-bottom: 30px;
+        }
+
+        .feature-box {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .feature-box:hover {
+            transform: translateY(-5px);
+            border-color: #667eea;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.2);
+        }
+
+        .feature-icon {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .feature-text {
+            color: #555;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        .quick-actions {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 15px;
+            margin-top: 25px;
+        }
+
+        .quick-actions h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+            text-align: center;
+        }
+
+        .action-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .action-btn {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #dee2e6;
+            font-size: 0.95em;
+            transition: all 0.3s;
+        }
+
+        .action-btn:hover:not(:disabled) {
+            border-color: #667eea;
+            background: #f0f0ff;
+            transform: scale(1.05);
+        }
+
+        .message {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+            animation: slideDown 0.3s ease;
+        }
+
+        .message.success {
+            background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+
+        .message.error {
+            background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+            color: #721c24;
+            border-left: 4px solid #dc3545;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .info-badge {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            margin-top: 15px;
+        }
+
+        @media (max-width: 600px) {
+            .hero-section {
+                padding: 40px 30px;
+            }
+
+            .hero-section h1 {
+                font-size: 1.8em;
+            }
+
+            .content {
+                padding: 30px 25px;
+            }
+
+            .features-grid,
+            .action-buttons {
+                grid-template-columns: 1fr;
+            }
+
+            button {
+                font-size: 1em;
+                padding: 16px 25px;
+            }
+
+            .btn-outlook {
+                font-size: 1.1em;
+                padding: 20px 30px;
+            }
+        }
+
+        .connection-icon {
+            font-size: 24px;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="hero-section">
+            <div class="hero-content">
+                <span class="logo-icon">🔗</span>
+                <h1>Connect Your Outlook</h1>
+                <p>Secure authentication to unlock powerful email management features</p>
+            </div>
+        </div>
+
+        <div class="content">
+            <div id="message" class="message"></div>
+
+            <!-- Connection Status -->
+            <div id="statusCard" class="status-card disconnected">
+                <span class="status-icon" id="statusIcon">⚠️</span>
+                <div class="status-text" id="statusText">Not Connected</div>
+                <div class="status-subtext" id="statusSubtext">Connect your Microsoft account to get started</div>
+            </div>
+
+            <!-- Main Actions -->
+            <div class="button-group">
+                <button class="btn-outlook" id="connectBtn" onclick="handleAuthClick()">
+                    <span class="connection-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                            <rect width="24" height="24" rx="2"/>
+                            <path d="M12 6c-3.3 0-6 2.7-6 6s2.7 6 6 6 6-2.7 6-6-2.7-6-6-6zm0 10c-2.2 0-4-1.8-4-4s1.8-4 4-4 4 1.8 4 4-1.8 4-4 4z" fill="white"/>
+                        </svg>
+                    </span>
+                    <span id="connectBtnText">Connect to Outlook</span>
+                </button>
+
+                <button class="btn-primary" id="continueBtn" onclick="goToManage()" disabled>
+                    <span>📧</span>
+                    <span>Go to Email Manager</span>
+                    <span>→</span>
+                </button>
+            </div>
+
+            <div class="divider">
+                <span>Features</span>
+            </div>
+
+            <!-- Features Grid -->
+            <div class="features-grid">
+                <div class="feature-box">
+                    <div class="feature-icon">🔍</div>
+                    <div class="feature-text">Smart Spam Detection</div>
+                </div>
+                <div class="feature-box">
+                    <div class="feature-icon">⚡</div>
+                    <div class="feature-text">Real-time Scanning</div>
+                </div>
+                <div class="feature-box">
+                    <div class="feature-icon">🛡️</div>
+                    <div class="feature-text">Secure & Private</div>
+                </div>
+                <div class="feature-box">
+                    <div class="feature-icon">📊</div>
+                    <div class="feature-text">Advanced Analytics</div>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="quick-actions">
+                <h3>⚡ Quick Actions</h3>
+                <div class="action-buttons">
+                    <button class="action-btn" onclick="goToManage()">
+                        <span>📋</span>
+                        <span>View Blocked List</span>
+                    </button>
+                    <button class="action-btn" onclick="showHelp()">
+                        <span>❓</span>
+                        <span>Help & Support</span>
+                    </button>
+                    <button class="action-btn" onclick="showSetup()">
+                        <span>⚙️</span>
+                        <span>Setup Guide</span>
+                    </button>
+                    <button class="action-btn" onclick="refreshConnection()">
+                        <span>🔄</span>
+                        <span>Refresh Status</span>
+                    </button>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 25px;">
+                <div class="info-badge">
+                    Client ID: daac7c4d-12db-4e99-9be2-5550c1b135e7
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Microsoft Authentication Library -->
+    <script src="https://alcdn.msauth.net/browser/2.32.2/js/msal-browser.min.js"></script>
+
+    <script>
+        // Microsoft Azure AD Configuration
+        const msalConfig = {
+            auth: {
+                clientId: 'daac7c4d-12db-4e99-9be2-5550c1b135e7',
+                authority: 'https://login.microsoftonline.com/common',
+                redirectUri: window.location.origin + '/connect'
+            },
+            cache: {
+                cacheLocation: 'sessionStorage',
+                storeAuthStateInCookie: false
+            }
+        };
+
+        const loginRequest = {
+            scopes: ['User.Read', 'Mail.Read', 'Mail.ReadWrite', 'MailboxSettings.ReadWrite']
+        };
+
+        let msalInstance;
+        let accessToken = null;
+        let userEmail = null;
+
+        // Initialize MSAL
+        try {
+            msalInstance = new msal.PublicClientApplication(msalConfig);
+        } catch (error) {
+            console.error('MSAL initialization error:', error);
+            showMessage('Error initializing authentication. Please check configuration.', 'error');
+        }
+
+        // Handle authentication
+        async function handleAuthClick() {
+            const connectBtn = document.getElementById('connectBtn');
+            connectBtn.disabled = true;
+            connectBtn.innerHTML = '<span class="connection-icon">⏳</span><span>Connecting...</span>';
+
+            try {
+                const loginResponse = await msalInstance.loginPopup(loginRequest);
+                accessToken = loginResponse.accessToken;
+                userEmail = loginResponse.account.username;
+                
+                // Store in session
+                sessionStorage.setItem('outlookAccessToken', accessToken);
+                sessionStorage.setItem('outlookUserEmail', userEmail);
+                
+                updateAuthStatus(true);
+                showMessage('Successfully connected to Outlook!', 'success');
+            } catch (error) {
+                console.error('Login error:', error);
+                showMessage('Authentication failed: ' + error.message, 'error');
+                connectBtn.disabled = false;
+                connectBtn.innerHTML = '<span class="connection-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect width="24" height="24" rx="2"/><path d="M12 6c-3.3 0-6 2.7-6 6s2.7 6 6 6 6-2.7 6-6-2.7-6-6-6zm0 10c-2.2 0-4-1.8-4-4s1.8-4 4-4 4 1.8 4 4-1.8 4-4 4z" fill="white"/></svg></span><span>Connect to Outlook</span>';
+            }
+        }
+
+        async function handleSignoutClick() {
+            try {
+                await msalInstance.logoutPopup();
+                accessToken = null;
+                userEmail = null;
+                
+                // Clear session
+                sessionStorage.removeItem('outlookAccessToken');
+                sessionStorage.removeItem('outlookUserEmail');
+                
+                updateAuthStatus(false);
+                showMessage('Disconnected from Outlook', 'success');
+            } catch (error) {
+                console.error('Logout error:', error);
+                showMessage('Error disconnecting: ' + error.message, 'error');
+            }
+        }
+
+        function updateAuthStatus(isConnected) {
+            const statusCard = document.getElementById('statusCard');
+            const statusIcon = document.getElementById('statusIcon');
+            const statusText = document.getElementById('statusText');
+            const statusSubtext = document.getElementById('statusSubtext');
+            const connectBtn = document.getElementById('connectBtn');
+            const continueBtn = document.getElementById('continueBtn');
+
+            if (isConnected && userEmail) {
+                statusCard.className = 'status-card connected';
+                statusIcon.textContent = '✅';
+                statusText.textContent = 'Connected Successfully';
+                statusSubtext.textContent = `Signed in as ${userEmail}`;
+                
+                connectBtn.className = 'btn-secondary';
+                connectBtn.onclick = handleSignoutClick;
+                connectBtn.innerHTML = '<span>🚪</span><span>Disconnect Account</span>';
+                connectBtn.disabled = false;
+                
+                continueBtn.disabled = false;
+            } else {
+                statusCard.className = 'status-card disconnected';
+                statusIcon.textContent = '⚠️';
+                statusText.textContent = 'Not Connected';
+                statusSubtext.textContent = 'Connect your Microsoft account to get started';
+                
+                connectBtn.className = 'btn-outlook';
+                connectBtn.onclick = handleAuthClick;
+                connectBtn.innerHTML = '<span class="connection-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect width="24" height="24" rx="2"/><path d="M12 6c-3.3 0-6 2.7-6 6s2.7 6 6 6 6-2.7 6-6-2.7-6-6-6zm0 10c-2.2 0-4-1.8-4-4s1.8-4 4-4 4 1.8 4 4-1.8 4-4 4z" fill="white"/></svg></span><span>Connect to Outlook</span>';
+                connectBtn.disabled = false;
+                
+                continueBtn.disabled = true;
+            }
+        }
+
+        function showMessage(text, type) {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = text;
+            messageEl.className = `message ${type} show`;
+            setTimeout(() => {
+                messageEl.classList.remove('show');
+            }, 5000);
+        }
+
+        function goToManage() {
+            window.location.href = '/manage';
+        }
+
+        function showHelp() {
+            alert('📧 Help & Support\n\nFor assistance:\n\n• Check that your Azure app is properly configured\n• Ensure redirect URI matches your domain\n• Verify API permissions are granted\n• Contact support@emailmanager.com');
+        }
+
+        function showSetup() {
+            alert('⚙️ Quick Setup Guide\n\n1. Register app in Azure Portal\n2. Add redirect URI: ' + window.location.origin + '/connect\n3. Configure API permissions\n4. Grant admin consent\n5. Click "Connect to Outlook"');
+        }
+
+        function refreshConnection() {
+            const storedToken = sessionStorage.getItem('outlookAccessToken');
+            const storedEmail = sessionStorage.getItem('outlookUserEmail');
+            
+            if (storedToken && storedEmail) {
+                accessToken = storedToken;
+                userEmail = storedEmail;
+                updateAuthStatus(true);
+                showMessage('Connection status refreshed', 'success');
+            } else {
+                updateAuthStatus(false);
+                showMessage('No active connection found', 'error');
+            }
+        }
+
+        // Check if already logged in on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            const storedToken = sessionStorage.getItem('outlookAccessToken');
+            const storedEmail = sessionStorage.getItem('outlookUserEmail');
+            
+            if (storedToken && storedEmail) {
+                accessToken = storedToken;
+                userEmail = storedEmail;
+                updateAuthStatus(true);
+            }
+
+            // Check MSAL accounts
+            const accounts = msalInstance.getAllAccounts();
+            if (accounts.length > 0 && !userEmail) {
+                userEmail = accounts[0].username;
+                sessionStorage.setItem('outlookUserEmail', userEmail);
+                updateAuthStatus(true);
+            }
+        });
+    </script>
+</body>
+</html>
