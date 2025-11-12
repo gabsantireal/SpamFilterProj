@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Spam Scanner</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+
+        .header {
+            background: white;
+            padding: 20px 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 28px;
+        }
+
+        .logout-btn {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            font-weight: 500;
+            transition: background 0.3s;
+            display: inline-block;
+        }
+
+        .logout-btn:hover {
+            background: #5568d3;
+        }
+
+        .dashboard-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .tile {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s, box-shadow 0.3s;
+            cursor: default;
+        }
+
+        .tile:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .tile-icon {
+            font-size: 40px;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        .tile-label {
+            color: #888;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .tile-value {
+            color: #333;
+            font-size: 36px;
+            font-weight: 700;
+        }
+
+        .tile:nth-child(1) { 
+            border-top: 4px solid #667eea; 
+        }
+        
+        .tile:nth-child(2) { 
+            border-top: 4px solid #f093fb; 
+        }
+        
+        .tile:nth-child(3) { 
+            border-top: 4px solid #4facfe; 
+        }
+        
+        .tile:nth-child(4) { 
+            border-top: 4px solid #43e97b; 
+        }
+
+        .tile-subtitle {
+            color: #999;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+
+            .tile-value {
+                font-size: 28px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <div class="header">
+            <h1>📊 Dashboard</h1>
+            <a href="/logout" class="logout-btn">Logout</a>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="tile">
+                <div class="tile-icon">📧</div>
+                <div class="tile-label">Total Scanned</div>
+                <div class="tile-value" id="totalScanned">0</div>
+                <div class="tile-subtitle">Emails analyzed</div>
+            </div>
+
+            <div class="tile">
+                <div class="tile-icon">🚫</div>
+                <div class="tile-label">Total Spam</div>
+                <div class="tile-value" id="totalSpam">0</div>
+                <div class="tile-subtitle">Spam detected</div>
+            </div>
+
+            <div class="tile">
+                <div class="tile-icon">🕐</div>
+                <div class="tile-label">Last Scan Time</div>
+                <div class="tile-value" id="lastScanTime">--:--</div>
+                <div class="tile-subtitle">Most recent scan</div>
+            </div>
+
+            <div class="tile">
+                <div class="tile-icon">📈</div>
+                <div class="tile-label">Average Confidence</div>
+                <div class="tile-value" id="avgConfidence">0%</div>
+                <div class="tile-subtitle">Detection accuracy</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Sample data - replace with actual data from your backend
+        const dashboardData = {
+            total_scanned: 1247,
+            total_spam: 342,
+            last_scan_time: '14:32',
+            average_confidence: 94
+        };
+
+        // Update dashboard values
+        function updateDashboard(data) {
+            document.getElementById('totalScanned').textContent = data.total_scanned || 0;
+            document.getElementById('totalSpam').textContent = data.total_spam || 0;
+            document.getElementById('lastScanTime').textContent = data.last_scan_time || '--:--';
+            document.getElementById('avgConfidence').textContent = (data.average_confidence || 0) + '%';
+        }
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            updateDashboard(dashboardData);
+        });
+
+        // If you're using this with a backend framework (Flask, Django, etc.),
+        // you can fetch data from an API endpoint:
+        /*
+        async function fetchDashboardData() {
+            try {
+                const response = await fetch('/api/dashboard-stats');
+                const data = await response.json();
+                updateDashboard(data);
+            } catch (error) {
+                console.error('Error fetching dashboard data:', error);
+            }
+        }
+        
+        // Fetch data on page load
+        fetchDashboardData();
+        
+        // Optionally refresh data every 30 seconds
+        setInterval(fetchDashboardData, 30000);
+        */
+    </script>
+</body>
+</html>
