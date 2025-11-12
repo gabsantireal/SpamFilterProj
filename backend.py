@@ -139,7 +139,8 @@ def dashboard():
 @app.route('/logout')
 def logout():
     session.pop('username', None)
-    return redirect(url_for('login'))
+    return render_template('logged_out.html')
+
 
 # API Endpoints
 
