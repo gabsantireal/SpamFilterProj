@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -127,7 +128,8 @@
             margin-bottom: 15px;
         }
 
-        input[type="email"], input[type="text"] {
+        input[type="email"],
+        input[type="text"] {
             flex: 1;
             padding: 12px 15px;
             border: 2px solid #ddd;
@@ -136,7 +138,8 @@
             transition: border-color 0.3s;
         }
 
-        input[type="email"]:focus, input[type="text"]:focus {
+        input[type="email"]:focus,
+        input[type="text"]:focus {
             outline: none;
             border-color: #667eea;
         }
@@ -215,7 +218,7 @@
 
         .action-card:hover {
             transform: translateY(-3px);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
         }
 
         .action-card h3 {
@@ -356,6 +359,7 @@
                 opacity: 0;
                 transform: translateY(-10px);
             }
+
             to {
                 opacity: 1;
                 transform: translateY(0);
@@ -397,18 +401,29 @@
             display: inline-block;
             width: 16px;
             height: 16px;
-            border: 3px solid rgba(255,255,255,.3);
+            border: 3px solid rgba(255, 255, 255, .3);
             border-radius: 50%;
             border-top-color: #fff;
             animation: spin 1s ease-in-out infinite;
         }
 
         @keyframes spin {
-            to { transform: rotate(360deg); }
+            to {
+                transform: rotate(360deg);
+            }
         }
     </style>
 </head>
+
 <body>
+    <!-- Top nav: back + logout -->
+    <div style="max-width:1000px;margin:10px auto 16px;display:flex;justify-content:space-between;align-items:center;">
+        <a href="{{ url_for('dashboard') }}"
+            style="text-decoration:none;padding:10px 16px;border-radius:8px;background:#6b7280;color:#fff;font-weight:600;">←
+            Back to Dashboard</a>
+        <a href="{{ url_for('logout') }}"
+            style="text-decoration:none;padding:10px 16px;border-radius:8px;background:#667eea;color:#fff;font-weight:600;">Logout</a>
+    </div>
     <div class="container">
         <div class="header">
             <h1>🚫 Blocked Email Manager with Gmail</h1>
@@ -422,7 +437,9 @@
             <div class="gmail-section">
                 <h2>
                     <svg class="gmail-logo" viewBox="0 0 24 24" fill="none">
-                        <path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L12 9.545l8.073-6.052C21.69 2.28 24 3.434 24 5.457z" fill="#4285f4"/>
+                        <path
+                            d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L12 9.545l8.073-6.052C21.69 2.28 24 3.434 24 5.457z"
+                            fill="#4285f4" />
                     </svg>
                     Gmail Integration
                 </h2>
@@ -433,10 +450,14 @@
                     </div>
                     <button class="btn-google" onclick="handleAuthClick()">
                         <svg width="18" height="18" viewBox="0 0 18 18">
-                            <path fill="#4285F4" d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.48-1.6 2.04v2.01h2.6a7.8 7.8 0 0 0 2.38-5.88c0-.57-.05-.66-.15-1.18z"/>
-                            <path fill="#34A853" d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2a4.8 4.8 0 0 1-7.18-2.54H1.83v2.07A8 8 0 0 0 8.98 17z"/>
-                            <path fill="#FBBC05" d="M4.5 10.52a4.8 4.8 0 0 1 0-3.04V5.41H1.83a8 8 0 0 0 0 7.18l2.67-2.07z"/>
-                            <path fill="#EA4335" d="M8.98 4.18c1.17 0 2.23.4 3.06 1.2l2.3-2.3A8 8 0 0 0 1.83 5.4L4.5 7.49a4.77 4.77 0 0 1 4.48-3.3z"/>
+                            <path fill="#4285F4"
+                                d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.48-1.6 2.04v2.01h2.6a7.8 7.8 0 0 0 2.38-5.88c0-.57-.05-.66-.15-1.18z" />
+                            <path fill="#34A853"
+                                d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2a4.8 4.8 0 0 1-7.18-2.54H1.83v2.07A8 8 0 0 0 8.98 17z" />
+                            <path fill="#FBBC05"
+                                d="M4.5 10.52a4.8 4.8 0 0 1 0-3.04V5.41H1.83a8 8 0 0 0 0 7.18l2.67-2.07z" />
+                            <path fill="#EA4335"
+                                d="M8.98 4.18c1.17 0 2.23.4 3.06 1.2l2.3-2.3A8 8 0 0 0 1.83 5.4L4.5 7.49a4.77 4.77 0 0 1 4.48-3.3z" />
                         </svg>
                         Connect Gmail
                     </button>
@@ -469,14 +490,16 @@
                     <h3>⚙️ Setup Instructions</h3>
                     <p>To use Gmail integration, you need to set up Google OAuth credentials:</p>
                     <ol>
-                        <li>Go to <a href="https://console.cloud.google.com" target="_blank">Google Cloud Console</a></li>
+                        <li>Go to <a href="https://console.cloud.google.com" target="_blank">Google Cloud Console</a>
+                        </li>
                         <li>Create a new project or select an existing one</li>
                         <li>Enable the Gmail API</li>
                         <li>Create OAuth 2.0 credentials (Web application)</li>
                         <li>Add <code>http://localhost</code> or your domain to authorized origins</li>
                         <li>Copy your Client ID and paste it in the code below (line with CLIENT_ID)</li>
                     </ol>
-                    <p style="margin-top: 10px;"><strong>Note:</strong> Replace <code>YOUR_CLIENT_ID_HERE</code> in the script section with your actual Client ID.</p>
+                    <p style="margin-top: 10px;"><strong>Note:</strong> Replace <code>YOUR_CLIENT_ID_HERE</code> in the
+                        script section with your actual Client ID.</p>
                 </div>
             </div>
 
@@ -484,7 +507,8 @@
             <div class="add-section">
                 <h2>Add Blocked Email</h2>
                 <div class="input-group">
-                    <input type="email" id="emailInput" placeholder="Enter email address (e.g., spam@example.com)" required>
+                    <input type="email" id="emailInput" placeholder="Enter email address (e.g., spam@example.com)"
+                        required>
                     <button class="btn-primary" onclick="addEmail()">Add Email</button>
                 </div>
             </div>
@@ -495,16 +519,19 @@
                     Blocked Emails
                     <span class="count-badge" id="emailCount">0</span>
                 </h2>
-                
+
                 <!-- List Management Buttons -->
                 <div style="margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap;">
-                    <button class="btn-primary" onclick="searchBlockedEmails()" style="padding: 8px 15px; font-size: 0.9em;">
+                    <button class="btn-primary" onclick="searchBlockedEmails()"
+                        style="padding: 8px 15px; font-size: 0.9em;">
                         🔍 Search
                     </button>
-                    <button class="btn-primary" onclick="exportBlockedList()" style="padding: 8px 15px; font-size: 0.9em;">
+                    <button class="btn-primary" onclick="exportBlockedList()"
+                        style="padding: 8px 15px; font-size: 0.9em;">
                         📥 Export
                     </button>
-                    <button class="btn-primary" onclick="importBlockedList()" style="padding: 8px 15px; font-size: 0.9em;">
+                    <button class="btn-primary" onclick="importBlockedList()"
+                        style="padding: 8px 15px; font-size: 0.9em;">
                         📤 Import
                     </button>
                     <button class="btn-danger" onclick="clearAllBlocked()" style="padding: 8px 15px; font-size: 0.9em;">
@@ -514,8 +541,10 @@
 
                 <ul class="email-list" id="emailList">
                     <div class="empty-state">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path
+                                d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                         </svg>
                         <p>No blocked emails yet. Add one above to get started.</p>
                     </div>
@@ -580,9 +609,9 @@
             };
 
             if (gapi.client.getToken() === null) {
-                tokenClient.requestAccessToken({prompt: 'consent'});
+                tokenClient.requestAccessToken({ prompt: 'consent' });
             } else {
-                tokenClient.requestAccessToken({prompt: ''});
+                tokenClient.requestAccessToken({ prompt: '' });
             }
         }
 
@@ -607,7 +636,7 @@
                         userId: 'me'
                     });
                     const email = response.result.emailAddress;
-                    
+
                     statusEl.className = 'auth-status connected';
                     statusEl.innerHTML = `
                         <div class="user-info">
@@ -670,7 +699,7 @@
                     if (fromHeader) {
                         const emailMatch = fromHeader.value.match(/<(.+?)>/);
                         const email = emailMatch ? emailMatch[1] : fromHeader.value;
-                        
+
                         // Simple spam detection (you can enhance this)
                         if (email.includes('noreply') || email.includes('spam') || email.includes('promo')) {
                             const emails = getBlockedEmails();
@@ -770,7 +799,7 @@
         function loadEmails() {
             const emails = getBlockedEmails();
             const listEl = document.getElementById('emailList');
-            
+
             if (emails.length === 0) {
                 listEl.innerHTML = `
                     <div class="empty-state">
@@ -819,7 +848,7 @@
             }
 
             const emails = getBlockedEmails();
-            
+
             if (emails.some(item => item.email === email)) {
                 showMessage('Email is already blocked', 'error');
                 return;
@@ -852,7 +881,7 @@
             }
         }
 
-        document.getElementById('emailInput').addEventListener('keypress', function(e) {
+        document.getElementById('emailInput').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') {
                 addEmail();
             }
@@ -877,7 +906,7 @@
                 if (fromHeader) {
                     const emailMatch = fromHeader.value.match(/<(.+?)>/);
                     const email = emailMatch ? emailMatch[1] : fromHeader.value;
-                    
+
                     const emails = getBlockedEmails();
                     if (!emails.some(item => item.email === email.toLowerCase())) {
                         emails.push({
@@ -907,7 +936,7 @@
             }
 
             const dataStr = JSON.stringify(emails, null, 2);
-            const dataBlob = new Blob([dataStr], {type: 'application/json'});
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
             const url = URL.createObjectURL(dataBlob);
             const link = document.createElement('a');
             link.href = url;
@@ -922,12 +951,12 @@
             const input = document.createElement('input');
             input.type = 'file';
             input.accept = 'application/json';
-            input.onchange = function(e) {
+            input.onchange = function (e) {
                 const file = e.target.files[0];
                 if (!file) return;
 
                 const reader = new FileReader();
-                reader.onload = function(event) {
+                reader.onload = function (event) {
                     try {
                         const imported = JSON.parse(event.target.result);
                         if (!Array.isArray(imported)) {
@@ -982,7 +1011,7 @@
             if (!query) return;
 
             const emails = getBlockedEmails();
-            const results = emails.filter(item => 
+            const results = emails.filter(item =>
                 item.email.toLowerCase().includes(query.toLowerCase())
             );
 
@@ -1062,15 +1091,15 @@
                     const headers = details.result.payload.headers;
                     const fromHeader = headers.find(h => h.name === 'From');
                     const subjectHeader = headers.find(h => h.name === 'Subject');
-                    
+
                     if (fromHeader) {
                         const emailMatch = fromHeader.value.match(/<(.+?)>/);
                         const email = emailMatch ? emailMatch[1] : fromHeader.value;
                         const subject = subjectHeader ? subjectHeader.value : '';
-                        
+
                         // Calculate spam score
                         let spamScore = 0;
-                        
+
                         // Check various spam indicators
                         if (email.includes('noreply')) spamScore += 2;
                         if (email.includes('no-reply')) spamScore += 2;
@@ -1083,9 +1112,9 @@
                         if (subject.toLowerCase().includes('free')) spamScore += 2;
                         if (subject.toLowerCase().includes('winner')) spamScore += 3;
                         if (subject.match(/\$\$+/)) spamScore += 2;
-                        
+
                         analyzed++;
-                        
+
                         // Block if spam score is high
                         if (spamScore >= 5) {
                             const emails = getBlockedEmails();
@@ -1112,9 +1141,9 @@
         }
 
         // Initialize
-        window.onload = function() {
+        window.onload = function () {
             loadEmails();
-            
+
             // Load Google API
             const script1 = document.createElement('script');
             script1.src = 'https://apis.google.com/js/api.js';
@@ -1128,4 +1157,5 @@
         };
     </script>
 </body>
+
 </html>

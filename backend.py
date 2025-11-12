@@ -191,6 +191,11 @@ def classify_email():
         'label': label,
         'threshold': threshold
     })
+@app.route('/blocked')
+def blocked():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+    return render_template('blocked.html')
 
 @app.route('/api/scan', methods=['POST'])
 def add_scan():

@@ -110,7 +110,10 @@
 <body>
     <div class="header">
         <h1>📊 Dashboard</h1>
-        <a href="/logout" class="logout-btn">Logout</a>
+        <div>
+            <a href="{{ url_for('blocked') }}" class="logout-btn" style="margin-right:10px;">Blocked Emails</a>
+            <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+        </div>
     </div>
 
     <div class="dashboard-grid">
