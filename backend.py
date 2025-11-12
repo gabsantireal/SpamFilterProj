@@ -26,8 +26,8 @@ MS_TENANT_ID = "adbcaa49-5d68-4069-b38c-72190dabfbac"
 MS_CLIENT_SECRET = "JQw8Q~eX35csTizEUqlCVOIIN9jySD5q~zqtfbnW"
 MS_REDIRECT_URI = "http://localhost:5000/outlook/callback"
 
-MS_AUTHORITY = f"https://login.microsoftonline.com/{MS_TENANT_ID}"
-MS_SCOPES = ["Mail.Read"]
+MS_AUTHORITY = f"https://login.microsoftonline.com/common"
+MS_SCOPES = ["User.Read","Mail.Read"]
 
 def _load_token_cache():
     # For this project, we don't persist the MSAL cache between requests.
@@ -246,6 +246,7 @@ def logout():
     session.clear()
     return render_template('logout.html')
 
+
 @app.route('/blocked')
 def blocked():
     if 'username' not in session:
@@ -281,23 +282,21 @@ def outlook_auth():
     _save_token_cache(cache)
     return jsonify({"url": auth_url})
 
-
-
 @app.route("/outlook/callback")
 def outlook_callback():
+    # Must still be logged into your own app
     if 'username' not in session:
-        # we lost our Flask session; send user back to login
         return redirect(url_for('login'))
 
+    # Auth code returned from Microsoft
     code = request.args.get("code")
     if not code:
-        # user canceled or something went wrong in the auth step
         return "Missing authorization code from Microsoft.", 400
 
     cache = _load_token_cache()
     app_obj = _msal_app(cache)
 
-    # Ask MSAL to trade the auth code for tokens
+    # Trade the auth code for access/refresh tokens
     result = app_obj.acquire_token_by_authorization_code(
         code,
         scopes=MS_SCOPES,
@@ -305,20 +304,25 @@ def outlook_callback():
     )
     _save_token_cache(cache)
 
-    # DEBUG: print to your Git Bash so we can see exactly what MSAL says
-    print("MSAL AUTH RESULT:", result)
+    print("MSAL AUTH RESULT (keys):", list(result.keys()))
 
     if "access_token" in result:
+        # 🔴 THIS is the critical line for your /api/outlook/messages endpoint
+        session["ms_access_token"] = result["access_token"]
+
+        # Optional: remember which MS account this is
         accounts = _get_accounts(app_obj)
         if accounts:
             session["ms_username"] = accounts[0].get("username")
+
         session["outlook_connected"] = True
         return redirect(url_for('dashboard'))
 
-    # If we got here, something went wrong
+    # If we get here, something failed in token exchange
     error = result.get("error", "unknown_error")
     desc = result.get("error_description", "No description from Microsoft.")
     return f"Microsoft sign-in failed: {error}<br><br>{desc}", 400
+
 
 # -------------------------------
 # API: stats & summary
@@ -418,19 +422,16 @@ def outlook_messages():
     Fetch recent Outlook messages via Microsoft Graph
     and run the spam model on each one.
     """
-    # Must be logged into your app
     if 'username' not in session:
         return jsonify({"error": "Unauthorized"}), 401
 
-    # Must have connected Outlook
     access_token = session.get("ms_access_token")
     if not access_token:
         return jsonify({"error": "Outlook not connected"}), 400
 
-    # Call Microsoft Graph /me/messages
     headers = {"Authorization": f"Bearer {access_token}"}
     params = {
-        "$top": 20,  # how many messages to pull
+        "$top": 20,
         "$select": "id,subject,bodyPreview,from,receivedDateTime"
     }
 
@@ -439,6 +440,10 @@ def outlook_messages():
         headers=headers,
         params=params
     )
+
+    # DEBUG: print exactly what Graph says
+    print("GRAPH /me/messages STATUS:", graph_res.status_code)
+    print("GRAPH /me/messages BODY:", graph_res.text)
 
     if graph_res.status_code != 200:
         return jsonify({
@@ -454,14 +459,10 @@ def outlook_messages():
     for msg in messages:
         from_info = (msg.get("from") or {}).get("emailAddress", {}) or {}
         from_addr = from_info.get("address", "")
-
         subject = msg.get("subject") or ""
         preview = msg.get("bodyPreview") or ""
-
-        # Build the text for the model: subject + preview
         text = f"{subject}\n{preview}"
 
-        # Use your SpamModel
         prob_spam = float(spam_model.predict_proba([text])[0])
         is_spam = prob_spam >= 0.5
 
@@ -475,6 +476,34 @@ def outlook_messages():
         })
 
     return jsonify({"messages": results})
+
+@app.route("/api/outlook/me", methods=["GET"])
+def outlook_me():
+    if 'username' not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    access_token = session.get("ms_access_token")
+    if not access_token:
+        return jsonify({"error": "Outlook not connected"}), 400
+
+    headers = {"Authorization": f"Bearer {access_token}"}
+    res = requests.get(
+        "https://graph.microsoft.com/v1.0/me",
+        headers=headers
+    )
+
+    print("GRAPH /me STATUS:", res.status_code)
+    print("GRAPH /me BODY:", res.text)
+
+    try:
+        body = res.json()
+    except Exception:
+        body = {"raw": res.text}
+
+    return jsonify({
+        "status": res.status_code,
+        "body": body
+    }), res.status_code
 
 @app.route('/api/scan/history', methods=['GET'])
 def get_scan_history():
