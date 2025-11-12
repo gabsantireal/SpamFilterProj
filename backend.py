@@ -208,7 +208,7 @@ def dashboard():
 @app.route('/logout')
 def logout():
     session.pop('username', None)
-    return render_template('logged_out.html')
+    return render_template('logout.html')
 
 # API Endpoints
 
@@ -264,7 +264,7 @@ def classify_email():
 def blocked():
     if 'username' not in session:
         return redirect(url_for('login'))
-    return render_template('blocked.html')
+    return render_template('blocked emails.html')
 
 @app.route("/connect")
 def connect():
