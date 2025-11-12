@@ -1,5 +1,6 @@
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify
 from datetime import datetime
+from ml.serve import SpamModel
 import os
 import sqlite3
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -91,6 +92,7 @@ def get_dashboard_stats():
 
 # Initialize database on startup
 init_db()
+spam_model = SpamModel()
 
 @app.route('/')
 def index():
@@ -150,29 +152,108 @@ def get_stats():
     stats = get_dashboard_stats()
     return jsonify(stats)
 
-@app.route('/api/scan', methods=['POST'])
-def add_scan():
-    """Add a new scan result"""
+@app.route('/api/summary', methods=['GET'])
+def summary():
     if 'username' not in session:
         return jsonify({'error': 'Unauthorized'}), 401
-    
+
+    stats = get_dashboard_stats()
+    total = stats['total_scanned']
+    spam = stats['total_spam']
+    spam_ratio = (spam / total) if total else 0.0
+
+    # average_confidence is stored as 0–100; dashboard JS expects 0–1
+    return jsonify({
+        'emails_scanned': total,
+        'avg_confidence': stats['average_confidence'] / 100.0,
+        'spam_ratio': spam_ratio
+    })
+
+@app.route('/api/classify', methods=['POST'])
+def classify_email():
+    """Classify an email without logging it (for live demo/testing)."""
+    if 'username' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+
     data = request.get_json()
-    if not data or 'is_spam' not in data or 'confidence' not in data:
-        return jsonify({'error': 'Missing required fields: is_spam, confidence'}), 400
-    
-    is_spam = data['is_spam']
-    confidence = data['confidence']
+    if not data or 'text' not in data:
+        return jsonify({'error': 'Missing required field: text'}), 400
+
+    text = data['text']
+    threshold = float(data.get('threshold', 0.5))
+
+    # Use your trained model from ml/serve.py
+    prob_spam = spam_model.predict_proba([text])[0]
+    label = int(prob_spam >= threshold)
+
+    return jsonify({
+        'prob_spam': prob_spam,
+        'label': label,
+        'threshold': threshold
+    })
+
+@app.route('/api/scan', methods=['POST'])
+def add_scan():
+    """Run ML on an email, log the result, and update dashboard stats."""
+    if 'username' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+
+    data = request.get_json()
+    if not data or 'text' not in data:
+        return jsonify({'error': 'Missing required field: text'}), 400
+
+    text = data['text']
+    threshold = float(data.get('threshold', 0.5))
+
+    # --- ML prediction (0..1) ---
+    prob_spam = spam_model.predict_proba([text])[0]
+    is_spam = prob_spam >= threshold
+    confidence = round(prob_spam * 100.0, 2)  # store as 0–100 to match your schema/seed
+
     scan_time = datetime.now().strftime('%I:%M %p')
-    
+
     conn = get_db()
     cursor = conn.cursor()
-    
-    # Add to scan history
+
+    # 1) log to scan_history
     cursor.execute('''
         INSERT INTO scan_history (scan_time, is_spam, confidence)
         VALUES (?, ?, ?)
-    ''', (scan_time, is_spam, confidence))
-    
+    ''', (scan_time, int(is_spam), confidence))
+
+    # 2) read current stats
+    cursor.execute('SELECT * FROM scan_stats ORDER BY id DESC LIMIT 1')
+    current_stats = cursor.fetchone()
+
+    new_total_scanned = current_stats['total_scanned'] + 1
+    new_total_spam = current_stats['total_spam'] + (1 if is_spam else 0)
+
+    # 3) recompute average confidence from history
+    cursor.execute('SELECT AVG(confidence) as avg_conf FROM scan_history')
+    avg_result = cursor.fetchone()
+    new_avg_confidence = round(avg_result['avg_conf'], 2) if avg_result['avg_conf'] else 0.0
+
+    # 4) update stats row
+    cursor.execute('''
+        UPDATE scan_stats 
+        SET total_scanned = ?, total_spam = ?, last_scan_time = ?, average_confidence = ?
+        WHERE id = ?
+    ''', (new_total_scanned, new_total_spam, scan_time, new_avg_confidence, current_stats['id']))
+
+    conn.commit()
+    conn.close()
+
+    return jsonify({
+        'success': True,
+        'message': 'Scan added successfully',
+        'stats': get_dashboard_stats(),
+        'model_output': {
+            'prob_spam': prob_spam,
+            'label': int(is_spam),       # <-- fixed key
+            'threshold': threshold
+        }
+    })
+
     # Update stats
     cursor.execute('SELECT * FROM scan_stats ORDER BY id DESC LIMIT 1')
     current_stats = cursor.fetchone()
