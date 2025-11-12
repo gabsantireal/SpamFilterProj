@@ -1,0 +1,133 @@
+from flask import Flask, render_template, request, redirect, url_for, jsonify, session
+from flask_cors import CORS
+from datetime import datetime
+import json
+import os
+
+app = Flask(__name__)
+app.secret_key = 'your-secret-key-change-this-in-production'
+CORS(app)
+
+# Simple in-memory storage (use a database in production)
+users = {
+    'demo': 'password123'  # username: password
+}
+
+blocked_emails = []
+
+# Routes for HTML pages
+@app.route('/')
+def index():
+    return redirect(url_for('login'))
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        
+        if username in users and users[username] == password:
+            session['logged_in'] = True
+            session['username'] = username
+            return redirect(url_for('dashboard'))
+        else:
+            return redirect(url_for('login') + '?error=Invalid username or password')
+    
+    return render_template('login.html')
+
+@app.route('/logout')
+def logout():
+    session.clear()
+    return redirect(url_for('login') + '?success=Successfully logged out')
+
+@app.route('/register')
+def register():
+    return "Registration page - Coming soon!"
+
+@app.route('/forgot-password')
+def forgot_password():
+    return "Password reset - Coming soon!"
+
+@app.route('/dashboard')
+def dashboard():
+    if not session.get('logged_in'):
+        return redirect(url_for('login'))
+    return render_template('dashboard.html')
+
+@app.route('/connect')
+def connect():
+    if not session.get('logged_in'):
+        return redirect(url_for('login'))
+    return render_template('API Connection.html')
+
+@app.route('/manage')
+def manage():
+    if not session.get('logged_in'):
+        return redirect(url_for('login'))
+    return render_template('blocked emails.html')
+
+# API Endpoints
+@app.route('/api/blocked-emails', methods=['GET'])
+def get_blocked_emails():
+    if not session.get('logged_in'):
+        return jsonify({'error': 'Unauthorized'}), 401
+    return jsonify(blocked_emails)
+
+@app.route('/api/blocked-emails', methods=['POST'])
+def add_blocked_email():
+    if not session.get('logged_in'):
+        return jsonify({'error': 'Unauthorized'}), 401
+    
+    data = request.json
+    email = data.get('email', '').lower().strip()
+    
+    # Check if already exists
+    if any(item['email'] == email for item in blocked_emails):
+        return jsonify({'message': 'Email already in blocked list'}), 400
+    
+    blocked_emails.append({
+        'email': email,
+        'added_at': data.get('added_at', datetime.now().strftime('%Y-%m-%d %H:%M:%S')),
+        'source': data.get('source', 'manual')
+    })
+    
+    return jsonify({'message': 'Email added successfully'}), 200
+
+@app.route('/api/blocked-emails/<email>', methods=['DELETE'])
+def remove_blocked_email(email):
+    if not session.get('logged_in'):
+        return jsonify({'error': 'Unauthorized'}), 401
+    
+    global blocked_emails
+    email = email.lower().strip()
+    blocked_emails = [item for item in blocked_emails if item['email'] != email]
+    
+    return jsonify({'message': 'Email removed successfully'}), 200
+
+@app.route('/api/blocked-emails/clear', methods=['POST'])
+def clear_blocked_emails():
+    if not session.get('logged_in'):
+        return jsonify({'error': 'Unauthorized'}), 401
+    
+    global blocked_emails
+    blocked_emails = []
+    
+    return jsonify({'message': 'All blocked emails cleared'}), 200
+
+@app.route('/api/dashboard-stats', methods=['GET'])
+def get_dashboard_stats():
+    if not session.get('logged_in'):
+        return jsonify({'error': 'Unauthorized'}), 401
+    
+    # Return sample stats (replace with real data from your database)
+    stats = {
+        'total_scanned': 1247,
+        'total_spam': len(blocked_emails),
+        'last_scan_time': datetime.now().strftime('%H:%M'),
+        'average_confidence': 94
+    }
+    
+    return jsonify(stats)
+
+if __name__ == '__main__':
+    app.run(debug=True, port=5000)
