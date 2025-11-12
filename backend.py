@@ -1,8 +1,7 @@
-from flask import Flask, render_template, request, redirect, url_for, session, jsonify
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify, send_file
 from datetime import datetime
 from ml.serve import SpamModel
 from io import BytesIO
-from flask import send_file
 import matplotlib
 matplotlib.use("Agg")  # render images on server
 import matplotlib.pyplot as plt
@@ -11,13 +10,49 @@ from sklearn.metrics import roc_curve, auc, precision_recall_curve, ConfusionMat
 import os
 import sqlite3
 from werkzeug.security import generate_password_hash, check_password_hash
+import msal   # <--- real MSAL, os already imported above
+import requests
 
 app = Flask(__name__)
-app.secret_key = os.urandom(24)  # Change this to a fixed secret key in production
+app.secret_key = os.urandom(24)  # TODO: set a fixed secret in production
 
 DATABASE = 'spam_scanner.db'
 
-# Database helper functions
+# =========================
+# Microsoft OAuth settings
+# =========================
+MS_CLIENT_ID = "44ab1198-c072-4ebf-8509-a20e466bf12e"
+MS_TENANT_ID = "adbcaa49-5d68-4069-b38c-72190dabfbac"
+MS_CLIENT_SECRET = "JQw8Q~eX35csTizEUqlCVOIIN9jySD5q~zqtfbnW"
+MS_REDIRECT_URI = "http://localhost:5000/outlook/callback"
+
+MS_AUTHORITY = f"https://login.microsoftonline.com/{MS_TENANT_ID}"
+MS_SCOPES = ["Mail.Read"]
+
+def _load_token_cache():
+    # For this project, we don't persist the MSAL cache between requests.
+    # Just use an in-memory cache for the current operation.
+    return msal.SerializableTokenCache()
+
+def _save_token_cache(cache):
+    # No-op: we're not storing the cache in the Flask session
+    # to keep the session cookie small.
+    pass
+
+def _msal_app(cache=None):
+    return msal.ConfidentialClientApplication(
+        MS_CLIENT_ID,
+        authority=MS_AUTHORITY,
+        client_credential=MS_CLIENT_SECRET,
+        token_cache=cache
+    )
+
+def _get_accounts(app_obj):
+    return app_obj.get_accounts(username=session.get("ms_username"))
+
+# -------------------------------
+# DB helpers
+# -------------------------------
 def get_db():
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
@@ -27,8 +62,6 @@ def init_db():
     with app.app_context():
         conn = get_db()
         cursor = conn.cursor()
-        
-        # Create users table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -36,8 +69,6 @@ def init_db():
                 password_hash TEXT NOT NULL
             )
         ''')
-        
-        # Create scan_stats table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS scan_stats (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,8 +78,6 @@ def init_db():
                 average_confidence REAL DEFAULT 0.0
             )
         ''')
-        
-        # Create scan_history table for individual scans
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS scan_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -57,51 +86,26 @@ def init_db():
                 confidence REAL NOT NULL
             )
         ''')
-        
-        # Insert default admin user if not exists
+
+        # seed admin
         try:
-            cursor.execute('INSERT INTO users (username, password_hash) VALUES (?, ?)',
-                         ('admin', generate_password_hash('password123')))
+            cursor.execute(
+                'INSERT INTO users (username, password_hash) VALUES (?, ?)',
+                ('admin', generate_password_hash('password123'))
+            )
         except sqlite3.IntegrityError:
             pass
-        
-        # Insert default stats if not exists
+
+        # seed stats (single row)
         cursor.execute('SELECT COUNT(*) FROM scan_stats')
         if cursor.fetchone()[0] == 0:
             cursor.execute('''
                 INSERT INTO scan_stats (total_scanned, total_spam, last_scan_time, average_confidence)
                 VALUES (?, ?, ?, ?)
             ''', (1247, 389, '2:45 PM', 94.2))
-        
+
         conn.commit()
         conn.close()
-
-def _load_eval_data():
-    import pandas as pd
-
-    df = pd.read_csv("data/val.csv")
-
-    # text column is still named 'text'
-    X = df["text"].astype(str).tolist()
-
-    # your label column is named 'spam'
-    # accept 1/0 or words like "spam"/"ham", trim spaces just in case
-    lbl = df["spam"]
-
-    if lbl.dtype.kind in "iu":  # int/unsigned
-        y = lbl.astype(int).to_numpy()
-    else:
-        y = (
-            lbl.astype(str).str.strip().str.lower()
-              .map({"1": 1, "0": 0, "spam": 1, "ham": 0})
-              .astype(int)
-              .to_numpy()
-        )
-
-    y_score = spam_model.predict_proba(X)        # probabilities in [0,1]
-    y_pred  = (y_score >= 0.5).astype(int)
-    return y, y_score, y_pred
-
 
 def get_dashboard_stats():
     conn = get_db()
@@ -109,13 +113,12 @@ def get_dashboard_stats():
     cursor.execute('SELECT * FROM scan_stats ORDER BY id DESC LIMIT 1')
     stats = cursor.fetchone()
     conn.close()
-    
     if stats:
         return {
             'total_scanned': stats['total_scanned'],
             'total_spam': stats['total_spam'],
             'last_scan_time': stats['last_scan_time'],
-            'average_confidence': stats['average_confidence']
+            'average_confidence': stats['average_confidence']  # stored 0–100
         }
     return {
         'total_scanned': 0,
@@ -124,19 +127,45 @@ def get_dashboard_stats():
         'average_confidence': 0.0
     }
 
-# Initialize database on startup
-init_db()
-
+# -------------------------------
+# Model + evaluation helpers
+# -------------------------------
 spam_model = SpamModel()
 
+def _load_eval_data():
+    df = pd.read_csv("data/val.csv")
+    X = df["text"].astype(str).tolist()
+    lbl = df["spam"]
+    if lbl.dtype.kind in "iu":
+        y = lbl.astype(int).to_numpy()
+    else:
+        y = (
+            lbl.astype(str).str.strip().str.lower()
+            .map({"1": 1, "0": 0, "spam": 1, "ham": 0})
+            .astype(int)
+            .to_numpy()
+        )
+    y_score = spam_model.predict_proba(X)
+    y_pred = (y_score >= 0.5).astype(int)
+    return y, y_score, y_pred
+
+# -------------------------------
+# Auth / routing helpers
+# -------------------------------
+def outlook_connected():
+    return bool(session.get("outlook_connected"))
+
+# -------------------------------
+# Charts
+# -------------------------------
 @app.route('/charts/roc.png')
 def chart_roc():
     y, y_score, _ = _load_eval_data()
     fpr, tpr, _ = roc_curve(y, y_score)
     roc_auc = auc(fpr, tpr)
-    fig, ax = plt.subplots(figsize=(4,4), dpi=150)
+    fig, ax = plt.subplots(figsize=(4, 4), dpi=150)
     ax.plot(fpr, tpr, label=f"AUC = {roc_auc:.3f}")
-    ax.plot([0,1],[0,1],'--',alpha=.4)
+    ax.plot([0, 1], [0, 1], '--', alpha=.4)
     ax.set_xlabel("False Positive Rate"); ax.set_ylabel("True Positive Rate")
     ax.set_title("ROC Curve"); ax.legend(loc="lower right")
     buf = BytesIO(); plt.tight_layout(); fig.savefig(buf, format='png'); plt.close(fig); buf.seek(0)
@@ -147,7 +176,7 @@ def chart_pr():
     y, y_score, _ = _load_eval_data()
     precision, recall, _ = precision_recall_curve(y, y_score)
     pr_auc = auc(recall, precision)
-    fig, ax = plt.subplots(figsize=(4,4), dpi=150)
+    fig, ax = plt.subplots(figsize=(4, 4), dpi=150)
     ax.plot(recall, precision, label=f"AP = {pr_auc:.3f}")
     ax.set_xlabel("Recall"); ax.set_ylabel("Precision")
     ax.set_title("Precision–Recall Curve"); ax.legend(loc="lower left")
@@ -157,125 +186,222 @@ def chart_pr():
 @app.route('/charts/confusion.png')
 def chart_confusion():
     y, _, y_pred = _load_eval_data()
-    fig, ax = plt.subplots(figsize=(4,4), dpi=150)
-    ConfusionMatrixDisplay.from_predictions(y, y_pred, display_labels=["Ham","Spam"], cmap="Blues", ax=ax)
+    fig, ax = plt.subplots(figsize=(4, 4), dpi=150)
+    ConfusionMatrixDisplay.from_predictions(y, y_pred, display_labels=["Ham", "Spam"], cmap="Blues", ax=ax)
     ax.set_title("Confusion Matrix")
     buf = BytesIO(); plt.tight_layout(); fig.savefig(buf, format='png'); plt.close(fig); buf.seek(0)
     return send_file(buf, mimetype='image/png')
 
+# -------------------------------
+# App routes
+# -------------------------------
 @app.route('/')
 def index():
     if 'username' in session:
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('post_login'))
     return redirect(url_for('login'))
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if 'username' in session:
-        return redirect(url_for('dashboard'))
-    
+        return redirect(url_for('post_login'))
     error = None
     if request.method == 'POST':
-        username = request.form.get('username')
-        password = request.form.get('password')
-        
-        conn = get_db()
-        cursor = conn.cursor()
-        cursor.execute('SELECT * FROM users WHERE username = ?', (username,))
-        user = cursor.fetchone()
-        conn.close()
-        
+        username = request.form.get('username','')
+        password = request.form.get('password','')
+        conn = get_db(); cur = conn.cursor()
+        cur.execute('SELECT * FROM users WHERE username=?', (username,))
+        user = cur.fetchone(); conn.close()
         if user and check_password_hash(user['password_hash'], password):
             session['username'] = username
-            return redirect(url_for('dashboard'))
-        else:
-            error = 'Invalid username or password'
-    
+            return redirect(url_for('post_login'))
+        error = 'Invalid username or password'
     return render_template('login.html', error=error)
+
+@app.route('/post_login')
+def post_login():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+    if outlook_connected():
+        return redirect(url_for('dashboard'))
+    return redirect(url_for('connect'))
 
 @app.route('/dashboard')
 def dashboard():
     if 'username' not in session:
         return redirect(url_for('login'))
-    
+    if not outlook_connected():
+        return redirect(url_for('connect'))
     stats = get_dashboard_stats()
-    return render_template('dashboard.html', 
-                          total_scanned=stats['total_scanned'],
-                          total_spam=stats['total_spam'],
-                          last_scan_time=stats['last_scan_time'],
-                          average_confidence=stats['average_confidence'])
+    return render_template(
+        'dashboard.html',
+        total_scanned=stats['total_scanned'],
+        total_spam=stats['total_spam'],
+        last_scan_time=stats['last_scan_time'],
+        average_confidence=stats['average_confidence']
+    )
 
 @app.route('/logout')
 def logout():
-    session.pop('username', None)
+    session.clear()
     return render_template('logout.html')
 
-# API Endpoints
-
-@app.route('/api/stats', methods=['GET'])
-def get_stats():
-    """Get current dashboard statistics"""
-    if 'username' not in session:
-        return jsonify({'error': 'Unauthorized'}), 401
-    
-    stats = get_dashboard_stats()
-    return jsonify(stats)
-
-@app.route('/api/summary', methods=['GET'])
-def summary():
-    if 'username' not in session:
-        return jsonify({'error': 'Unauthorized'}), 401
-
-    stats = get_dashboard_stats()
-    total = stats['total_scanned']
-    spam = stats['total_spam']
-    spam_ratio = (spam / total) if total else 0.0
-
-    # average_confidence is stored as 0–100; dashboard JS expects 0–1
-    return jsonify({
-        'emails_scanned': total,
-        'avg_confidence': stats['average_confidence'] / 100.0,
-        'spam_ratio': spam_ratio
-    })
-
-@app.route('/api/classify', methods=['POST'])
-def classify_email():
-    """Classify an email without logging it (for live demo/testing)."""
-    if 'username' not in session:
-        return jsonify({'error': 'Unauthorized'}), 401
-
-    data = request.get_json()
-    if not data or 'text' not in data:
-        return jsonify({'error': 'Missing required field: text'}), 400
-
-    text = data['text']
-    threshold = float(data.get('threshold', 0.5))
-
-    # Use your trained model from ml/serve.py
-    prob_spam = spam_model.predict_proba([text])[0]
-    label = int(prob_spam >= threshold)
-
-    return jsonify({
-        'prob_spam': prob_spam,
-        'label': label,
-        'threshold': threshold
-    })
 @app.route('/blocked')
 def blocked():
     if 'username' not in session:
         return redirect(url_for('login'))
     return render_template('blocked emails.html')
 
-@app.route("/connect")
+# -------------------------------
+# Outlook connect flow (REAL now)
+# -------------------------------
+@app.route('/connect')
 def connect():
-    # Optional: require login first
     if 'username' not in session:
         return redirect(url_for('login'))
-    return render_template("connect.html")  # rename to "connect.html" if you prefer
+    if outlook_connected():
+        return redirect(url_for('dashboard'))
+    return render_template('connect.html')
+
+@app.route("/outlook/auth")
+def outlook_auth():
+    if 'username' not in session:
+        return jsonify({"error": "not_logged_in"}), 401
+
+    cache = _load_token_cache()
+    app_obj = _msal_app(cache)
+
+    # Force consent screen every time
+    auth_url = app_obj.get_authorization_request_url(
+        MS_SCOPES,
+        redirect_uri=MS_REDIRECT_URI,
+        prompt="consent"      # <--- single valid value
+    )
+
+    _save_token_cache(cache)
+    return jsonify({"url": auth_url})
+
+
+
+@app.route("/outlook/callback")
+def outlook_callback():
+    if 'username' not in session:
+        # we lost our Flask session; send user back to login
+        return redirect(url_for('login'))
+
+    code = request.args.get("code")
+    if not code:
+        # user canceled or something went wrong in the auth step
+        return "Missing authorization code from Microsoft.", 400
+
+    cache = _load_token_cache()
+    app_obj = _msal_app(cache)
+
+    # Ask MSAL to trade the auth code for tokens
+    result = app_obj.acquire_token_by_authorization_code(
+        code,
+        scopes=MS_SCOPES,
+        redirect_uri=MS_REDIRECT_URI
+    )
+    _save_token_cache(cache)
+
+    # DEBUG: print to your Git Bash so we can see exactly what MSAL says
+    print("MSAL AUTH RESULT:", result)
+
+    if "access_token" in result:
+        accounts = _get_accounts(app_obj)
+        if accounts:
+            session["ms_username"] = accounts[0].get("username")
+        session["outlook_connected"] = True
+        return redirect(url_for('dashboard'))
+
+    # If we got here, something went wrong
+    error = result.get("error", "unknown_error")
+    desc = result.get("error_description", "No description from Microsoft.")
+    return f"Microsoft sign-in failed: {error}<br><br>{desc}", 400
+
+# -------------------------------
+# API: stats & summary
+# -------------------------------
+@app.route('/api/stats', methods=['GET'])
+def get_stats_api():
+    if 'username' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+    return jsonify(get_dashboard_stats())
+
+@app.route('/api/summary', methods=['GET'])
+def summary():
+    if 'username' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+    stats = get_dashboard_stats()
+    total = stats['total_scanned']
+    spam = stats['total_spam']
+    spam_ratio = (spam / total) if total else 0.0
+    return jsonify({
+        'emails_scanned': total,
+        'avg_confidence': stats['average_confidence'] / 100.0,  # dashboard expects 0–1
+        'spam_ratio': spam_ratio
+    })
+
+@app.route('/api/classify', methods=['POST'])
+def classify_email():
+    if 'username' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+    data = request.get_json() or {}
+    text = data.get('text', '')
+    threshold = float(data.get('threshold', 0.5))
+    prob_spam = float(spam_model.predict_proba([text])[0])
+    label = int(prob_spam >= threshold)
+    return jsonify({'prob_spam': prob_spam, 'label': label, 'threshold': threshold})
 
 @app.route('/api/scan', methods=['POST'])
 def add_scan():
-    # ... compute stats, update DB ...
+    """Classify and LOG a scan, updating dashboard stats."""
+    if 'username' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+
+    data = request.get_json() or {}
+    text = data.get('text', '')
+    threshold = float(data.get('threshold', 0.5))
+
+    prob_spam = float(spam_model.predict_proba([text])[0])
+    is_spam = prob_spam >= threshold
+    confidence_pct = round(prob_spam * 100.0, 2)
+    scan_time = datetime.now().strftime("%-I:%M %p") if os.name != 'nt' else datetime.now().strftime("%#I:%M %p")
+
+    conn = get_db()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        'INSERT INTO scan_history (scan_time, is_spam, confidence) VALUES (?, ?, ?)',
+        (scan_time, int(is_spam), confidence_pct)
+    )
+
+    cursor.execute('SELECT * FROM scan_stats ORDER BY id DESC LIMIT 1')
+    current_stats = cursor.fetchone()
+
+    new_total_scanned = (current_stats['total_scanned'] if current_stats else 0) + 1
+    new_total_spam = (current_stats['total_spam'] if current_stats else 0) + (1 if is_spam else 0)
+
+    cursor.execute('SELECT AVG(confidence) AS avg_conf FROM scan_history')
+    avg_row = cursor.fetchone()
+    new_avg_confidence = round(avg_row['avg_conf'], 2) if avg_row and avg_row['avg_conf'] is not None else 0.0
+
+    if current_stats:
+        cursor.execute('''
+            UPDATE scan_stats 
+            SET total_scanned = ?, total_spam = ?, last_scan_time = ?, average_confidence = ?
+            WHERE id = ?
+        ''', (new_total_scanned, new_total_spam, scan_time, new_avg_confidence, current_stats['id']))
+    else:
+        cursor.execute('''
+            INSERT INTO scan_stats (total_scanned, total_spam, last_scan_time, average_confidence)
+            VALUES (?, ?, ?, ?)
+        ''', (new_total_scanned, new_total_spam, scan_time, new_avg_confidence))
+
+    conn.commit()
+    conn.close()
+
     return jsonify({
         'success': True,
         'message': 'Scan added successfully',
@@ -286,112 +412,101 @@ def add_scan():
             'threshold': threshold
         }
     })
+@app.route("/api/outlook/messages", methods=["GET"])
+def outlook_messages():
+    """
+    Fetch recent Outlook messages via Microsoft Graph
+    and run the spam model on each one.
+    """
+    # Must be logged into your app
+    if 'username' not in session:
+        return jsonify({"error": "Unauthorized"}), 401
 
+    # Must have connected Outlook
+    access_token = session.get("ms_access_token")
+    if not access_token:
+        return jsonify({"error": "Outlook not connected"}), 400
 
-    # 1) log to scan_history
-    cursor.execute('''
-        INSERT INTO scan_history (scan_time, is_spam, confidence)
-        VALUES (?, ?, ?)
-    ''', (scan_time, int(is_spam), confidence))
+    # Call Microsoft Graph /me/messages
+    headers = {"Authorization": f"Bearer {access_token}"}
+    params = {
+        "$top": 20,  # how many messages to pull
+        "$select": "id,subject,bodyPreview,from,receivedDateTime"
+    }
 
-    # 2) read current stats
-    cursor.execute('SELECT * FROM scan_stats ORDER BY id DESC LIMIT 1')
-    current_stats = cursor.fetchone()
+    graph_res = requests.get(
+        "https://graph.microsoft.com/v1.0/me/messages",
+        headers=headers,
+        params=params
+    )
 
-    new_total_scanned = current_stats['total_scanned'] + 1
-    new_total_spam = current_stats['total_spam'] + (1 if is_spam else 0)
+    if graph_res.status_code != 200:
+        return jsonify({
+            "error": "Graph request failed",
+            "status": graph_res.status_code,
+            "details": graph_res.text
+        }), 500
 
-    # 3) recompute average confidence from history
-    cursor.execute('SELECT AVG(confidence) as avg_conf FROM scan_history')
-    avg_result = cursor.fetchone()
-    new_avg_confidence = round(avg_result['avg_conf'], 2) if avg_result['avg_conf'] else 0.0
+    data = graph_res.json()
+    messages = data.get("value", [])
 
-    # 4) update stats row
-    cursor.execute('''
-        UPDATE scan_stats 
-        SET total_scanned = ?, total_spam = ?, last_scan_time = ?, average_confidence = ?
-        WHERE id = ?
-    ''', (new_total_scanned, new_total_spam, scan_time, new_avg_confidence, current_stats['id']))
+    results = []
+    for msg in messages:
+        from_info = (msg.get("from") or {}).get("emailAddress", {}) or {}
+        from_addr = from_info.get("address", "")
 
-    conn.commit()
-    conn.close()
+        subject = msg.get("subject") or ""
+        preview = msg.get("bodyPreview") or ""
 
-    return jsonify({
-        'success': True,
-        'message': 'Scan added successfully',
-        'stats': get_dashboard_stats(),
-        'model_output': {
-            'prob_spam': prob_spam,
-            'label': int(is_spam),       # <-- fixed key
-            'threshold': threshold
-        }
-    })
+        # Build the text for the model: subject + preview
+        text = f"{subject}\n{preview}"
 
-    # Update stats
-    cursor.execute('SELECT * FROM scan_stats ORDER BY id DESC LIMIT 1')
-    current_stats = cursor.fetchone()
-    
-    new_total_scanned = current_stats['total_scanned'] + 1
-    new_total_spam = current_stats['total_spam'] + (1 if is_spam else 0)
-    
-    # Calculate new average confidence
-    cursor.execute('SELECT AVG(confidence) as avg_conf FROM scan_history')
-    avg_result = cursor.fetchone()
-    new_avg_confidence = round(avg_result['avg_conf'], 2) if avg_result['avg_conf'] else 0.0
-    
-    cursor.execute('''
-        UPDATE scan_stats 
-        SET total_scanned = ?, total_spam = ?, last_scan_time = ?, average_confidence = ?
-        WHERE id = ?
-    ''', (new_total_scanned, new_total_spam, scan_time, new_avg_confidence, current_stats['id']))
-    
-    conn.commit()
-    conn.close()
-    
-    return jsonify({
-        'success': True,
-        'message': 'Scan added successfully',
-        'stats': get_dashboard_stats()
-    })
+        # Use your SpamModel
+        prob_spam = float(spam_model.predict_proba([text])[0])
+        is_spam = prob_spam >= 0.5
+
+        results.append({
+            "id": msg.get("id"),
+            "from": from_addr,
+            "subject": subject,
+            "received": msg.get("receivedDateTime"),
+            "prob_spam": prob_spam,
+            "is_spam": is_spam
+        })
+
+    return jsonify({"messages": results})
 
 @app.route('/api/scan/history', methods=['GET'])
 def get_scan_history():
-    """Get scan history with optional limit"""
     if 'username' not in session:
         return jsonify({'error': 'Unauthorized'}), 401
-    
     limit = request.args.get('limit', 50, type=int)
-    
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute('SELECT * FROM scan_history ORDER BY id DESC LIMIT ?', (limit,))
     history = [dict(row) for row in cursor.fetchall()]
     conn.close()
-    
     return jsonify({'history': history})
 
 @app.route('/api/stats/reset', methods=['POST'])
 def reset_stats():
-    """Reset all statistics (admin only)"""
     if 'username' not in session or session['username'] != 'admin':
         return jsonify({'error': 'Unauthorized'}), 401
-    
     conn = get_db()
     cursor = conn.cursor()
-    
-    # Clear scan history
     cursor.execute('DELETE FROM scan_history')
-    
-    # Reset stats
     cursor.execute('''
         UPDATE scan_stats 
         SET total_scanned = 0, total_spam = 0, last_scan_time = 'N/A', average_confidence = 0.0
     ''')
-    
     conn.commit()
     conn.close()
-    
     return jsonify({'success': True, 'message': 'Stats reset successfully'})
+
+# -------------------------------
+# Boot
+# -------------------------------
+init_db()
 
 if __name__ == '__main__':
     app.run(debug=True)
