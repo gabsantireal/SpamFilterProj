@@ -104,6 +104,57 @@
         .tile:nth-child(4) {
             border-top: 4px solid #43e97b;
         }
+
+        /* Inbox table styles */
+        .inbox-section {
+            margin-top: 24px;
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .06);
+        }
+
+        .inbox-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        .inbox-table th,
+        .inbox-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #eee;
+            text-align: left;
+        }
+
+        .inbox-table th {
+            background: #f3f4ff;
+            font-weight: 600;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .tag-spam {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .tag-ham {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #dcfce7;
+            color: #166534;
+        }
     </style>
 </head>
 
@@ -117,6 +168,7 @@
         </div>
     </div>
 
+    <!-- Summary tiles -->
     <div class="dashboard-grid">
         <div class="tile">
             <div class="tile-icon">📧</div>
@@ -142,6 +194,33 @@
             <div class="tile-value" id="avg-confidence">{{ average_confidence }}%</div>
         </div>
     </div>
+
+    <!-- === Live Inbox (Outlook) === -->
+    <section class="inbox-section">
+        <h2 style="margin:0 0 8px 0; font-size:18px;">Live Inbox (Outlook)</h2>
+        <p style="margin:0 0 8px 0; color:#666; font-size:13px;">
+            Showing recent messages pulled from the connected Outlook inbox, with our spam model’s prediction.
+        </p>
+
+        <table class="inbox-table">
+            <thead>
+                <tr>
+                    <th>From</th>
+                    <th>Subject</th>
+                    <th>Received</th>
+                    <th>Spam?</th>
+                    <th>Spam Probability</th>
+                </tr>
+            </thead>
+            <tbody id="inbox-body">
+                <tr>
+                    <td colspan="5" style="text-align:center; color:#888; font-size:13px;">
+                        Loading inbox…
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
 
     <!-- === Manual Test & Scan === -->
     <section
@@ -226,6 +305,69 @@
         }
 
         // ---------------------------
+        // Live inbox list from /api/outlook/messages
+        // ---------------------------
+        async function loadInboxList() {
+            const tbody = document.getElementById("inbox-body");
+            if (!tbody) return;
+
+            try {
+                const res = await fetch("/api/outlook/messages");
+                const data = await res.json();
+
+                if (!res.ok || !data.messages) {
+                    tbody.innerHTML = `
+                        <tr><td colspan="5" style="text-align:center; color:#888; font-size:13px;">
+                            Unable to load inbox messages.
+                        </td></tr>`;
+                    console.warn("Error loading messages:", data);
+                    return;
+                }
+
+                const msgs = data.messages;
+                if (!msgs.length) {
+                    tbody.innerHTML = `
+                        <tr><td colspan="5" style="text-align:center; color:#888; font-size:13px;">
+                            No messages found in this inbox.
+                        </td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = ""; // clear loading row
+
+                msgs.forEach(m => {
+                    const tr = document.createElement("tr");
+
+                    const from = m.from || "(unknown)";
+                    const subject = m.subject || "(no subject)";
+                    const received = m.received || "";
+                    const prob = m.prob_spam !== undefined ? (m.prob_spam * 100).toFixed(1) + "%" : "–";
+                    const isSpam = !!m.is_spam;
+
+                    tr.innerHTML = `
+                        <td>${from}</td>
+                        <td>${subject}</td>
+                        <td>${received}</td>
+                        <td>
+                            <span class="${isSpam ? "tag-spam" : "tag-ham"}">
+                                ${isSpam ? "SPAM" : "HAM"}
+                            </span>
+                        </td>
+                        <td>${prob}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+            } catch (err) {
+                console.error("Error loading inbox messages:", err);
+                tbody.innerHTML = `
+                    <tr><td colspan="5" style="text-align:center; color:#888; font-size:13px;">
+                        Error loading inbox messages.
+                    </td></tr>`;
+            }
+        }
+
+        // ---------------------------
         // Automatic Outlook scan on load
         // ---------------------------
         async function runOutlookScanAndRefresh() {
@@ -244,6 +386,9 @@
 
             // 2) Refresh dashboard tiles from /api/stats
             await refreshTilesFromStats();
+
+            // 3) Load live inbox table from /api/outlook/messages
+            await loadInboxList();
         }
 
         document.addEventListener("DOMContentLoaded", runOutlookScanAndRefresh);
