@@ -10,8 +10,9 @@ from sklearn.metrics import roc_curve, auc, precision_recall_curve, ConfusionMat
 import os
 import sqlite3
 from werkzeug.security import generate_password_hash, check_password_hash
-import msal   # <--- real MSAL, os already imported above
+import msal
 import requests
+import numpy as np
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)  # TODO: set a fixed secret in production
@@ -27,17 +28,20 @@ MS_CLIENT_SECRET = "JQw8Q~eX35csTizEUqlCVOIIN9jySD5q~zqtfbnW"
 MS_REDIRECT_URI = "http://localhost:5000/outlook/callback"
 
 MS_AUTHORITY = f"https://login.microsoftonline.com/common"
-MS_SCOPES = ["User.Read","Mail.Read"]
+MS_SCOPES = ["User.Read", "Mail.Read"]
+
 
 def _load_token_cache():
     # For this project, we don't persist the MSAL cache between requests.
     # Just use an in-memory cache for the current operation.
     return msal.SerializableTokenCache()
 
+
 def _save_token_cache(cache):
     # No-op: we're not storing the cache in the Flask session
     # to keep the session cookie small.
     pass
+
 
 def _msal_app(cache=None):
     return msal.ConfidentialClientApplication(
@@ -47,16 +51,20 @@ def _msal_app(cache=None):
         token_cache=cache
     )
 
+
 def _get_accounts(app_obj):
     return app_obj.get_accounts(username=session.get("ms_username"))
 
 # -------------------------------
 # DB helpers
 # -------------------------------
+
+
 def get_db():
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
     return conn
+
 
 def init_db():
     with app.app_context():
@@ -96,46 +104,37 @@ def init_db():
         except sqlite3.IntegrityError:
             pass
 
-        # seed stats (single row)
+        # seed stats (single row) – not used for dashboard anymore,
+        # but keep it so existing SQL doesn’t break.
         cursor.execute('SELECT COUNT(*) FROM scan_stats')
         if cursor.fetchone()[0] == 0:
             cursor.execute('''
                 INSERT INTO scan_stats (total_scanned, total_spam, last_scan_time, average_confidence)
                 VALUES (?, ?, ?, ?)
-            ''', (1247, 389, '2:45 PM', 94.2))
+            ''', (0, 0, 'N/A', 0.0))
 
         conn.commit()
         conn.close()
 
-def get_dashboard_stats():
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute('SELECT * FROM scan_stats ORDER BY id DESC LIMIT 1')
-    stats = cursor.fetchone()
-    conn.close()
-    if stats:
-        return {
-            'total_scanned': stats['total_scanned'],
-            'total_spam': stats['total_spam'],
-            'last_scan_time': stats['last_scan_time'],
-            'average_confidence': stats['average_confidence']  # stored 0–100
-        }
-    return {
-        'total_scanned': 0,
-        'total_spam': 0,
-        'last_scan_time': 'N/A',
-        'average_confidence': 0.0
-    }
-
 # -------------------------------
 # Model + evaluation helpers
 # -------------------------------
+
 spam_model = SpamModel()
+
+# In-memory stats used by the dashboard
+SCAN_STATS = {
+    "emails_scanned": 0,
+    "spam_found": 0,
+    "last_scan": None
+}
+
 
 def _load_eval_data():
     df = pd.read_csv("data/val.csv")
     X = df["text"].astype(str).tolist()
     lbl = df["spam"]
+
     if lbl.dtype.kind in "iu":
         y = lbl.astype(int).to_numpy()
     else:
@@ -145,19 +144,46 @@ def _load_eval_data():
             .astype(int)
             .to_numpy()
         )
-    y_score = spam_model.predict_proba(X)
+
+    # Convert model output (list) to a 1D NumPy array of floats
+    y_score = np.array(spam_model.predict_proba(X), dtype=float).ravel()
+
+    # Threshold probabilities at 0.5 to get predicted labels
     y_pred = (y_score >= 0.5).astype(int)
+
     return y, y_score, y_pred
 
 # -------------------------------
 # Auth / routing helpers
 # -------------------------------
+
+
 def outlook_connected():
     return bool(session.get("outlook_connected"))
 
 # -------------------------------
+# Dashboard stats helper
+# -------------------------------
+
+
+def get_dashboard_stats():
+    """
+    Dashboard numbers come ONLY from the in-memory SCAN_STATS.
+    This kills the old fake DB history.
+    """
+    return {
+        "total_scanned": SCAN_STATS["emails_scanned"],
+        "total_spam": SCAN_STATS["spam_found"],
+        "last_scan_time": SCAN_STATS["last_scan"] or "N/A",
+        # you can wire real confidence later if you want
+        "average_confidence": 0.0
+    }
+
+# -------------------------------
 # Charts
 # -------------------------------
+
+
 @app.route('/charts/roc.png')
 def chart_roc():
     y, y_score, _ = _load_eval_data()
@@ -166,10 +192,17 @@ def chart_roc():
     fig, ax = plt.subplots(figsize=(4, 4), dpi=150)
     ax.plot(fpr, tpr, label=f"AUC = {roc_auc:.3f}")
     ax.plot([0, 1], [0, 1], '--', alpha=.4)
-    ax.set_xlabel("False Positive Rate"); ax.set_ylabel("True Positive Rate")
-    ax.set_title("ROC Curve"); ax.legend(loc="lower right")
-    buf = BytesIO(); plt.tight_layout(); fig.savefig(buf, format='png'); plt.close(fig); buf.seek(0)
+    ax.set_xlabel("False Positive Rate")
+    ax.set_ylabel("True Positive Rate")
+    ax.set_title("ROC Curve")
+    ax.legend(loc="lower right")
+    buf = BytesIO()
+    plt.tight_layout()
+    fig.savefig(buf, format='png')
+    plt.close(fig)
+    buf.seek(0)
     return send_file(buf, mimetype='image/png')
+
 
 @app.route('/charts/pr.png')
 def chart_pr():
@@ -178,10 +211,17 @@ def chart_pr():
     pr_auc = auc(recall, precision)
     fig, ax = plt.subplots(figsize=(4, 4), dpi=150)
     ax.plot(recall, precision, label=f"AP = {pr_auc:.3f}")
-    ax.set_xlabel("Recall"); ax.set_ylabel("Precision")
-    ax.set_title("Precision–Recall Curve"); ax.legend(loc="lower left")
-    buf = BytesIO(); plt.tight_layout(); fig.savefig(buf, format='png'); plt.close(fig); buf.seek(0)
+    ax.set_xlabel("Recall")
+    ax.set_ylabel("Precision")
+    ax.set_title("Precision–Recall Curve")
+    ax.legend(loc="lower left")
+    buf = BytesIO()
+    plt.tight_layout()
+    fig.savefig(buf, format='png')
+    plt.close(fig)
+    buf.seek(0)
     return send_file(buf, mimetype='image/png')
+
 
 @app.route('/charts/confusion.png')
 def chart_confusion():
@@ -189,17 +229,24 @@ def chart_confusion():
     fig, ax = plt.subplots(figsize=(4, 4), dpi=150)
     ConfusionMatrixDisplay.from_predictions(y, y_pred, display_labels=["Ham", "Spam"], cmap="Blues", ax=ax)
     ax.set_title("Confusion Matrix")
-    buf = BytesIO(); plt.tight_layout(); fig.savefig(buf, format='png'); plt.close(fig); buf.seek(0)
+    buf = BytesIO()
+    plt.tight_layout()
+    fig.savefig(buf, format='png')
+    plt.close(fig)
+    buf.seek(0)
     return send_file(buf, mimetype='image/png')
 
 # -------------------------------
 # App routes
 # -------------------------------
+
+
 @app.route('/')
 def index():
     if 'username' in session:
         return redirect(url_for('post_login'))
     return redirect(url_for('login'))
+
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -207,16 +254,19 @@ def login():
         return redirect(url_for('post_login'))
     error = None
     if request.method == 'POST':
-        username = request.form.get('username','')
-        password = request.form.get('password','')
-        conn = get_db(); cur = conn.cursor()
+        username = request.form.get('username', '')
+        password = request.form.get('password', '')
+        conn = get_db()
+        cur = conn.cursor()
         cur.execute('SELECT * FROM users WHERE username=?', (username,))
-        user = cur.fetchone(); conn.close()
+        user = cur.fetchone()
+        conn.close()
         if user and check_password_hash(user['password_hash'], password):
             session['username'] = username
             return redirect(url_for('post_login'))
         error = 'Invalid username or password'
     return render_template('login.html', error=error)
+
 
 @app.route('/post_login')
 def post_login():
@@ -225,6 +275,7 @@ def post_login():
     if outlook_connected():
         return redirect(url_for('dashboard'))
     return redirect(url_for('connect'))
+
 
 @app.route('/dashboard')
 def dashboard():
@@ -241,6 +292,7 @@ def dashboard():
         average_confidence=stats['average_confidence']
     )
 
+
 @app.route('/logout')
 def logout():
     session.clear()
@@ -254,8 +306,10 @@ def blocked():
     return render_template('blocked emails.html')
 
 # -------------------------------
-# Outlook connect flow (REAL now)
+# Outlook connect flow
 # -------------------------------
+
+
 @app.route('/connect')
 def connect():
     if 'username' not in session:
@@ -263,6 +317,7 @@ def connect():
     if outlook_connected():
         return redirect(url_for('dashboard'))
     return render_template('connect.html')
+
 
 @app.route("/outlook/auth")
 def outlook_auth():
@@ -276,19 +331,18 @@ def outlook_auth():
     auth_url = app_obj.get_authorization_request_url(
         MS_SCOPES,
         redirect_uri=MS_REDIRECT_URI,
-        prompt="consent"      # <--- single valid value
+        prompt="consent"
     )
 
     _save_token_cache(cache)
     return jsonify({"url": auth_url})
 
+
 @app.route("/outlook/callback")
 def outlook_callback():
-    # Must still be logged into your own app
     if 'username' not in session:
         return redirect(url_for('login'))
 
-    # Auth code returned from Microsoft
     code = request.args.get("code")
     if not code:
         return "Missing authorization code from Microsoft.", 400
@@ -296,7 +350,6 @@ def outlook_callback():
     cache = _load_token_cache()
     app_obj = _msal_app(cache)
 
-    # Trade the auth code for access/refresh tokens
     result = app_obj.acquire_token_by_authorization_code(
         code,
         scopes=MS_SCOPES,
@@ -307,10 +360,8 @@ def outlook_callback():
     print("MSAL AUTH RESULT (keys):", list(result.keys()))
 
     if "access_token" in result:
-        # 🔴 THIS is the critical line for your /api/outlook/messages endpoint
         session["ms_access_token"] = result["access_token"]
 
-        # Optional: remember which MS account this is
         accounts = _get_accounts(app_obj)
         if accounts:
             session["ms_username"] = accounts[0].get("username")
@@ -318,17 +369,20 @@ def outlook_callback():
         session["outlook_connected"] = True
         return redirect(url_for('dashboard'))
 
-    # If we get here, something failed in token exchange
     error = result.get("error", "unknown_error")
     desc = result.get("error_description", "No description from Microsoft.")
     return f"Microsoft sign-in failed: {error}<br><br>{desc}", 400
+
+# -------------------------------
+# Outlook scan endpoint (updates SCAN_STATS)
+# -------------------------------
+
 
 @app.route("/api/outlook/scan", methods=["POST"])
 def outlook_scan():
     if 'username' not in session:
         return jsonify({"error": "Unauthorized"}), 401
 
-    # Same token flow as /api/outlook/me
     access_token = session.get("ms_access_token")
     if not access_token:
         return jsonify({"error": "Outlook not connected"}), 400
@@ -343,7 +397,7 @@ def outlook_scan():
     res = requests.get(graph_url, headers=headers, params=params)
 
     print("GRAPH /me/messages STATUS:", res.status_code)
-    print("GRAPH /me/messages BODY:", res.text[:500])  # trimmed, just for debug
+    print("GRAPH /me/messages BODY:", res.text[:500])
 
     if res.status_code != 200:
         return jsonify({
@@ -354,7 +408,6 @@ def outlook_scan():
 
     raw_messages = res.json().get("value", [])
 
-    # --- Run ML + update DB stats ---
     conn = get_db()
     cursor = conn.cursor()
 
@@ -369,12 +422,10 @@ def outlook_scan():
         preview = (m.get("bodyPreview") or "").strip()
         text_for_model = f"{subject}\n\n{preview}"
 
-        # ML prediction
         prob_spam = float(spam_model.predict_proba([text_for_model])[0])
         is_spam = prob_spam >= 0.5
         confidence = round(prob_spam * 100.0, 2)
 
-        # Log into scan_history
         cursor.execute(
             """
             INSERT INTO scan_history (scan_time, is_spam, confidence)
@@ -396,7 +447,7 @@ def outlook_scan():
             "is_spam": is_spam,
         })
 
-    # Update scan_stats based on history
+    # DB stats still updated (for history if you want it later)
     cursor.execute("SELECT * FROM scan_stats ORDER BY id DESC LIMIT 1")
     current_stats = cursor.fetchone()
 
@@ -432,6 +483,11 @@ def outlook_scan():
     conn.commit()
     conn.close()
 
+    # 🔴 Critical: update in-memory stats so dashboard only shows THIS scan
+    SCAN_STATS["emails_scanned"] = inbox_scanned
+    SCAN_STATS["spam_found"] = inbox_spam
+    SCAN_STATS["last_scan"] = scan_time
+
     stats = get_dashboard_stats()
 
     return jsonify({
@@ -446,11 +502,14 @@ def outlook_scan():
 # -------------------------------
 # API: stats & summary
 # -------------------------------
+
+
 @app.route('/api/stats', methods=['GET'])
 def get_stats_api():
     if 'username' not in session:
         return jsonify({'error': 'Unauthorized'}), 401
     return jsonify(get_dashboard_stats())
+
 
 @app.route('/api/summary', methods=['GET'])
 def summary():
@@ -462,9 +521,10 @@ def summary():
     spam_ratio = (spam / total) if total else 0.0
     return jsonify({
         'emails_scanned': total,
-        'avg_confidence': stats['average_confidence'] / 100.0,  # dashboard expects 0–1
+        'avg_confidence': stats['average_confidence'] / 100.0,  # currently 0
         'spam_ratio': spam_ratio
     })
+
 
 @app.route('/api/classify', methods=['POST'])
 def classify_email():
@@ -477,9 +537,10 @@ def classify_email():
     label = int(prob_spam >= threshold)
     return jsonify({'prob_spam': prob_spam, 'label': label, 'threshold': threshold})
 
+
 @app.route('/api/scan', methods=['POST'])
 def add_scan():
-    """Classify and LOG a scan, updating dashboard stats."""
+    """Classify and LOG a scan, updating DB + in-memory stats."""
     if 'username' not in session:
         return jsonify({'error': 'Unauthorized'}), 401
 
@@ -525,6 +586,12 @@ def add_scan():
     conn.commit()
     conn.close()
 
+    # Update in-memory stats as well (increment style)
+    SCAN_STATS["emails_scanned"] += 1
+    if is_spam:
+        SCAN_STATS["spam_found"] += 1
+    SCAN_STATS["last_scan"] = scan_time
+
     return jsonify({
         'success': True,
         'message': 'Scan added successfully',
@@ -535,12 +602,14 @@ def add_scan():
             'threshold': threshold
         }
     })
+
+# -------------------------------
+# Outlook helper APIs
+# -------------------------------
+
+
 @app.route("/api/outlook/messages", methods=["GET"])
 def outlook_messages():
-    """
-    Fetch recent Outlook messages via Microsoft Graph
-    and run the spam model on each one.
-    """
     if 'username' not in session:
         return jsonify({"error": "Unauthorized"}), 401
 
@@ -560,7 +629,6 @@ def outlook_messages():
         params=params
     )
 
-    # DEBUG: print exactly what Graph says
     print("GRAPH /me/messages STATUS:", graph_res.status_code)
     print("GRAPH /me/messages BODY:", graph_res.text)
 
@@ -596,6 +664,7 @@ def outlook_messages():
 
     return jsonify({"messages": results})
 
+
 @app.route("/api/outlook/me", methods=["GET"])
 def outlook_me():
     if 'username' not in session:
@@ -624,6 +693,7 @@ def outlook_me():
         "body": body
     }), res.status_code
 
+
 @app.route('/api/scan/history', methods=['GET'])
 def get_scan_history():
     if 'username' not in session:
@@ -635,6 +705,7 @@ def get_scan_history():
     history = [dict(row) for row in cursor.fetchall()]
     conn.close()
     return jsonify({'history': history})
+
 
 @app.route('/api/stats/reset', methods=['POST'])
 def reset_stats():
@@ -649,6 +720,12 @@ def reset_stats():
     ''')
     conn.commit()
     conn.close()
+
+    # Also reset the in-memory stats
+    SCAN_STATS["emails_scanned"] = 0
+    SCAN_STATS["spam_found"] = 0
+    SCAN_STATS["last_scan"] = None
+
     return jsonify({'success': True, 'message': 'Stats reset successfully'})
 
 # -------------------------------
