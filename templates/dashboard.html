@@ -121,27 +121,28 @@
         <div class="tile">
             <div class="tile-icon">📧</div>
             <div class="tile-label">Total Scanned</div>
-            <div class="tile-value">{{ total_scanned }}</div>
+            <div class="tile-value" id="emails-scanned">{{ total_scanned }}</div>
         </div>
 
         <div class="tile">
             <div class="tile-icon">🚫</div>
             <div class="tile-label">Total Spam</div>
-            <div class="tile-value">{{ total_spam }}</div>
+            <div class="tile-value" id="total-spam">{{ total_spam }}</div>
         </div>
 
         <div class="tile">
             <div class="tile-icon">🕐</div>
             <div class="tile-label">Last Scan Time</div>
-            <div class="tile-value">{{ last_scan_time }}</div>
+            <div class="tile-value" id="last-scan-time">{{ last_scan_time }}</div>
         </div>
 
         <div class="tile">
             <div class="tile-icon">📈</div>
             <div class="tile-label">Average Confidence</div>
-            <div class="tile-value">{{ average_confidence }}%</div>
+            <div class="tile-value" id="avg-confidence">{{ average_confidence }}%</div>
         </div>
     </div>
+
     <!-- === Manual Test & Scan === -->
     <section
         style="margin-top:24px; background:#fff; border-radius:12px; padding:16px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
@@ -193,18 +194,63 @@
     </section>
 
     <script>
-        async function refreshTilesIfSupported() {
+        // ---------------------------
+        // Helper: update tiles from /api/stats
+        // ---------------------------
+        async function refreshTilesFromStats() {
             try {
-                const r = await fetch("/api/summary");
-                if (!r.ok) return;
-                const d = await r.json();
+                const res = await fetch("/api/stats");
+                if (!res.ok) {
+                    console.warn("Stats endpoint returned:", res.status);
+                    return;
+                }
+                const d = await res.json();
+
                 const g = id => document.getElementById(id);
-                g("emails-scanned") && (g("emails-scanned").textContent = d.emails_scanned);
-                g("avg-confidence") && (g("avg-confidence").textContent = (d.avg_confidence * 100).toFixed(1) + "%");
-                g("spam-ratio") && (g("spam-ratio").textContent = (d.spam_ratio * 100).toFixed(1) + "%");
-            } catch (_) { }
+
+                if (g("emails-scanned") && d.total_scanned !== undefined) {
+                    g("emails-scanned").textContent = d.total_scanned;
+                }
+                if (g("total-spam") && d.total_spam !== undefined) {
+                    g("total-spam").textContent = d.total_spam;
+                }
+                if (g("last-scan-time") && d.last_scan_time !== undefined) {
+                    g("last-scan-time").textContent = d.last_scan_time;
+                }
+                if (g("avg-confidence") && d.average_confidence !== undefined) {
+                    g("avg-confidence").textContent = d.average_confidence.toFixed(2) + "%";
+                }
+            } catch (err) {
+                console.error("Error refreshing stats:", err);
+            }
         }
 
+        // ---------------------------
+        // Automatic Outlook scan on load
+        // ---------------------------
+        async function runOutlookScanAndRefresh() {
+            try {
+                // 1) Kick off Outlook inbox scan (runs ML, updates DB stats)
+                const scanRes = await fetch("/api/outlook/scan", {
+                    method: "POST"
+                });
+                const scanData = await scanRes.json();
+                if (!scanRes.ok || !scanData.success) {
+                    console.warn("Outlook scan failed:", scanData);
+                }
+            } catch (err) {
+                console.error("Error calling /api/outlook/scan:", err);
+            }
+
+            // 2) Refresh dashboard tiles from /api/stats
+            await refreshTilesFromStats();
+        }
+
+        document.addEventListener("DOMContentLoaded", runOutlookScanAndRefresh);
+
+        // ---------------------------
+        // Manual classify + scan buttons
+        // ---------------------------
         const $text = document.getElementById("emailText");
         const $thr = document.getElementById("threshold");
         const $stat = document.getElementById("status");
@@ -246,7 +292,9 @@
                 const pct = (out.model_output.prob_spam * 100).toFixed(1);
                 const label = out.model_output.label ? "SPAM" : "HAM";
                 $stat.textContent = `Logged: ${pct}% → ${label}`;
-                refreshTilesIfSupported();
+
+                // After manual scan, refresh tiles too
+                await refreshTilesFromStats();
             } catch {
                 $stat.textContent = "Error scanning text.";
             }
@@ -255,25 +303,3 @@
 </body>
 
 </html>
-
-<script>
-    fetch("/api/summary").then(r => r.json()).then(d => {
-        // fill elements if they exist
-        const g = id => document.getElementById(id);
-        g("emails-scanned") && (g("emails-scanned").textContent = d.emails_scanned);
-        g("avg-confidence") && (g("avg-confidence").textContent = (d.avg_confidence * 100).toFixed(1) + "%");
-        g("spam-ratio") && (g("spam-ratio").textContent = (d.spam_ratio * 100).toFixed(1) + "%");
-    });
-
-    async function classifyText() {
-        const text = document.getElementById("sampleText").value || "";
-        const res = await fetch("/api/classify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text })
-        });
-        const out = await res.json();
-        document.getElementById("result").textContent =
-            `Spam probability: ${(out.prob_spam * 100).toFixed(1)}% → ${out.label ? "SPAM" : "HAM"}`;
-    }
-</script>

@@ -178,6 +178,72 @@ def get_dashboard_stats():
         # you can wire real confidence later if you want
         "average_confidence": 0.0
     }
+def compute_outlook_summary(max_messages=50):
+    """
+    Look at the user's Outlook inbox ONLY,
+    run the spam model on the latest messages,
+    and return stats for the dashboard tiles.
+
+    This does NOT use the database.
+    """
+    if 'username' not in session:
+        return None, ("Unauthorized", 401)
+
+    access_token = session.get("ms_access_token")
+    if not access_token:
+        return None, ("Outlook not connected", 400)
+
+    headers = {"Authorization": f"Bearer {access_token}"}
+    params = {
+        "$top": max_messages,
+        "$select": "id,subject,bodyPreview,from,receivedDateTime"
+    }
+
+    res = requests.get(
+        "https://graph.microsoft.com/v1.0/me/messages",
+        headers=headers,
+        params=params
+    )
+
+    if res.status_code != 200:
+        # Bubble the error up so the UI can show something sensible
+        return None, (f"Graph error {res.status_code}", 500)
+
+    messages = res.json().get("value", [])
+    total = len(messages)
+
+    # No mail -> no stats
+    if total == 0:
+        return {
+            "emails_scanned": 0,
+            "total_spam": 0,
+            "avg_confidence": 0.0,  # 0–1 range
+            "spam_ratio": 0.0       # 0–1 range
+        }, None
+
+    spam_count = 0
+    probs = []
+
+    for m in messages:
+        subject = (m.get("subject") or "").strip()
+        preview = (m.get("bodyPreview") or "").strip()
+        text = f"{subject}\n\n{preview}"
+
+        prob_spam = float(spam_model.predict_proba([text])[0])
+        probs.append(prob_spam)
+
+        if prob_spam >= 0.5:
+            spam_count += 1
+
+    avg_conf = sum(probs) / len(probs) if probs else 0.0
+    spam_ratio = spam_count / total if total else 0.0
+
+    return {
+        "emails_scanned": total,
+        "total_spam": spam_count,
+        "avg_confidence": avg_conf,  # 0–1 for JS to turn into %
+        "spam_ratio": spam_ratio     # 0–1
+    }, None
 
 # -------------------------------
 # Charts
@@ -276,7 +342,6 @@ def post_login():
         return redirect(url_for('dashboard'))
     return redirect(url_for('connect'))
 
-
 @app.route('/dashboard')
 def dashboard():
     if 'username' not in session:
@@ -291,7 +356,6 @@ def dashboard():
         last_scan_time=stats['last_scan_time'],
         average_confidence=stats['average_confidence']
     )
-
 
 @app.route('/logout')
 def logout():
@@ -506,25 +570,44 @@ def outlook_scan():
 
 @app.route('/api/stats', methods=['GET'])
 def get_stats_api():
+    """
+    Stats for the dashboard tiles, based ONLY on the user's Outlook inbox.
+    Ignores the SQLite cumulative history.
+    """
     if 'username' not in session:
         return jsonify({'error': 'Unauthorized'}), 401
-    return jsonify(get_dashboard_stats())
 
+    outlook_stats, err = compute_outlook_summary()
+
+    if err is not None:
+        message, code = err
+        return jsonify({'error': message}), code
+
+    # Map Outlook stats to the fields the dashboard expects
+    now_str = datetime.now().strftime("%I:%M %p")
+
+    return jsonify({
+        'total_scanned': outlook_stats['emails_scanned'],
+        'total_spam': outlook_stats['total_spam'],
+        'last_scan_time': now_str,
+        # dashboard expects 0–100; convert from 0–1
+        'average_confidence': round(outlook_stats['avg_confidence'] * 100.0, 2),
+    })
 
 @app.route('/api/summary', methods=['GET'])
 def summary():
-    if 'username' not in session:
-        return jsonify({'error': 'Unauthorized'}), 401
-    stats = get_dashboard_stats()
-    total = stats['total_scanned']
-    spam = stats['total_spam']
-    spam_ratio = (spam / total) if total else 0.0
-    return jsonify({
-        'emails_scanned': total,
-        'avg_confidence': stats['average_confidence'] / 100.0,  # currently 0
-        'spam_ratio': spam_ratio
-    })
+    """
+    Dashboard summary that is based ONLY on the user's Outlook inbox,
+    not on the SQLite database.
+    """
+    stats, err = compute_outlook_summary()
 
+    if err is not None:
+        message, code = err
+        return jsonify({"error": message}), code
+
+    # stats already has: emails_scanned, total_spam, avg_confidence (0–1), spam_ratio (0–1)
+    return jsonify(stats)
 
 @app.route('/api/classify', methods=['POST'])
 def classify_email():
