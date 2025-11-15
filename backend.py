@@ -13,6 +13,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import msal
 import requests
 import numpy as np
+import matplotlib.ticker as mtick
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)  # TODO: set a fixed secret in production
@@ -295,6 +296,49 @@ def chart_confusion():
     fig, ax = plt.subplots(figsize=(4, 4), dpi=150)
     ConfusionMatrixDisplay.from_predictions(y, y_pred, display_labels=["Ham", "Spam"], cmap="Blues", ax=ax)
     ax.set_title("Confusion Matrix")
+    buf = BytesIO()
+    plt.tight_layout()
+    fig.savefig(buf, format='png')
+    plt.close(fig)
+    buf.seek(0)
+    return send_file(buf, mimetype='image/png')
+
+@app.route('/charts/inbox_summary.png')
+def chart_inbox_summary():
+    """
+    Simple bar chart: Spam vs Not Spam for this user's Outlook inbox.
+    Uses compute_outlook_summary(), which reads their real messages.
+    """
+    # Try to compute stats from the user's Outlook inbox
+    stats, err = compute_outlook_summary()
+
+    fig, ax = plt.subplots(figsize=(4, 4), dpi=150)
+
+    if err is not None:
+        # Outlook not connected, or Graph error, or not logged in
+        ax.text(
+            0.5,
+            0.5,
+            "No inbox data\navailable",
+            ha="center",
+            va="center",
+            fontsize=10
+        )
+        ax.set_xticks([])
+        ax.set_yticks([])
+    else:
+        total = stats["emails_scanned"]
+        spam = stats["total_spam"]
+        ham = total - spam
+
+        labels = ["Not spam", "Spam"]
+        values = [ham, spam]
+
+        ax.bar(labels, values)
+        ax.set_ylabel("Number of emails")
+        ax.set_title("Your Inbox (last scan)")
+        ax.yaxis.set_major_locator(mtick.MaxNLocator(integer=True))
+
     buf = BytesIO()
     plt.tight_layout()
     fig.savefig(buf, format='png')

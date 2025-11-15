@@ -57,6 +57,29 @@
             max-width: 1200px;
         }
 
+        .main-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 2fr) minmax(0, 1.6fr);
+            gap: 24px;
+            align-items: flex-start;
+            margin-top: 24px;
+            max-width: 1200px;
+        }
+
+        .main-left > * + * {
+            margin-top: 24px;
+        }
+
+        .main-right > * + * {
+            margin-top: 24px;
+        }
+
+        @media (max-width: 900px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
         .tile {
             background: white;
             padding: 30px;
@@ -116,13 +139,9 @@
 
         .inbox-table-wrapper {
             max-height: 300px;
-            /* adjust this height if you want more/less visible rows */
             overflow-y: auto;
-            /* vertical scrollbar when there are many rows */
             border: 1px solid #eee;
-            /* optional: subtle border around the scroll area */
             border-radius: 8px;
-            /* matches your card look */
         }
 
         .inbox-table {
@@ -179,109 +198,135 @@
         </div>
     </div>
 
-    <!-- Summary tiles -->
-    <div class="dashboard-grid">
-        <div class="tile">
-            <div class="tile-icon">📧</div>
-            <div class="tile-label">Total Scanned</div>
-            <div class="tile-value" id="emails-scanned">{{ total_scanned }}</div>
+    <div class="main-layout">
+        <!-- LEFT COLUMN: tiles + live inbox + manual scan -->
+        <div class="main-left">
+
+            <!-- Summary tiles -->
+            <div class="dashboard-grid">
+                <div class="tile">
+                    <div class="tile-icon">📧</div>
+                    <div class="tile-label">Total Scanned</div>
+                    <div class="tile-value" id="emails-scanned">{{ total_scanned }}</div>
+                </div>
+
+                <div class="tile">
+                    <div class="tile-icon">🚫</div>
+                    <div class="tile-label">Total Spam</div>
+                    <div class="tile-value" id="total-spam">{{ total_spam }}</div>
+                </div>
+
+                <div class="tile">
+                    <div class="tile-icon">🕐</div>
+                    <div class="tile-label">Last Scan Time</div>
+                    <div class="tile-value" id="last-scan-time">{{ last_scan_time }}</div>
+                </div>
+
+                <div class="tile">
+                    <div class="tile-icon">📈</div>
+                    <div class="tile-label">Average Confidence</div>
+                    <div class="tile-value" id="avg-confidence">{{ average_confidence }}%</div>
+                </div>
+            </div>
+
+            <!-- === Live Inbox (Outlook) === -->
+            <section class="inbox-section">
+                <h2 style="margin:0 0 8px 0; font-size:18px;">Live Inbox (Outlook)</h2>
+                <p style="margin:0 0 8px 0; color:#666; font-size:13px;">
+                    Showing recent messages pulled from the connected Outlook inbox, with our spam model’s prediction.
+                </p>
+
+                <div class="inbox-table-wrapper">
+                    <table class="inbox-table">
+                        <thead>
+                            <tr>
+                                <th>From</th>
+                                <th>Subject</th>
+                                <th>Received</th>
+                                <th>Spam?</th>
+                                <th>Spam Probability</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inbox-body">
+                            <tr>
+                                <td colspan="5" style="text-align:center; color:#888; font-size:13px;">
+                                    Loading inbox…
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- === Manual Spam Check (only Scan & Log) === -->
+            <section
+                style="margin-top:24px; background:#fff; border-radius:12px; padding:16px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
+                <h2 style="margin:0 0 12px 0; font-size:18px;">Manual Spam Check</h2>
+                <p style="margin:0 0 8px 0; color:#666;">
+                    Paste an email body and run a scan. The result will be logged and the dashboard tiles will update.
+                </p>
+
+                <textarea id="emailText" rows="6"
+                    style="width:100%; padding:10px; border:1px solid #ddd; border-radius:8px;"
+                    placeholder="Paste email text here..."></textarea>
+
+                <div style="display:flex; gap:12px; align-items:center; margin-top:10px; flex-wrap:wrap;">
+                    <label>Threshold:
+                        <input id="threshold" type="number" min="0" max="1" step="0.05" value="0.5"
+                            style="margin-left:6px; width:90px; padding:6px; border:1px solid #ddd; border-radius:6px;">
+                    </label>
+
+                    <button id="btnScan"
+                        style="padding:10px 14px; border:none; border-radius:8px; background:#10b981; color:#fff; font-weight:600; cursor:pointer;">
+                        Scan &amp; Log (update dashboard)
+                    </button>
+
+                    <span id="status" style="margin-left:auto; color:#444;"></span>
+                </div>
+            </section>
         </div>
 
-        <div class="tile">
-            <div class="tile-icon">🚫</div>
-            <div class="tile-label">Total Spam</div>
-            <div class="tile-value" id="total-spam">{{ total_spam }}</div>
-        </div>
+        <!-- RIGHT COLUMN: charts -->
+        <div class="main-right">
+            <!-- === Model & Inbox Charts === -->
+            <section style="margin-top:0;">
+                <h2 style="font-size:18px; margin-bottom:10px;">Model &amp; Inbox Insights</h2>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
+                    <!-- User-facing inbox chart -->
+                    <div
+                        style="background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
+                        <h3 style="margin:0 0 8px 0; font-size:16px;">Your Inbox: Spam vs Not Spam</h3>
+                        <img src="/charts/inbox_summary.png" style="width:100%; border-radius:8px;"
+                            alt="Inbox Summary">
+                    </div>
 
-        <div class="tile">
-            <div class="tile-icon">🕐</div>
-            <div class="tile-label">Last Scan Time</div>
-            <div class="tile-value" id="last-scan-time">{{ last_scan_time }}</div>
-        </div>
+                    <!-- ROC -->
+                    <div
+                        style="background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
+                        <h3 style="margin:0 0 8px 0; font-size:16px;">ROC Curve</h3>
+                        <img id="rocImg" src="/charts/roc.png" style="width:100%; border-radius:8px;"
+                            alt="ROC Curve">
+                    </div>
 
-        <div class="tile">
-            <div class="tile-icon">📈</div>
-            <div class="tile-label">Average Confidence</div>
-            <div class="tile-value" id="avg-confidence">{{ average_confidence }}%</div>
+                    <!-- Precision–Recall -->
+                    <div
+                        style="background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
+                        <h3 style="margin:0 0 8px 0; font-size:16px;">Precision–Recall</h3>
+                        <img id="prImg" src="/charts/pr.png" style="width:100%; border-radius:8px;"
+                            alt="Precision–Recall">
+                    </div>
+
+                    <!-- Confusion Matrix -->
+                    <div
+                        style="background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
+                        <h3 style="margin:0 0 8px 0; font-size:16px;">Confusion Matrix</h3>
+                        <img id="cmImg" src="/charts/confusion.png" style="width:100%; border-radius:8px;"
+                            alt="Confusion Matrix">
+                    </div>
+                </div>
+            </section>
         </div>
     </div>
-
-    <!-- === Live Inbox (Outlook) === -->
-    <section class="inbox-section">
-        <h2 style="margin:0 0 8px 0; font-size:18px;">Live Inbox (Outlook)</h2>
-        <p style="margin:0 0 8px 0; color:#666; font-size:13px;">
-            Showing recent messages pulled from the connected Outlook inbox, with our spam model’s prediction.
-        </p>
-
-        <!-- NEW WRAPPER -->
-        <div class="inbox-table-wrapper">
-            <table class="inbox-table">
-                <thead>
-                    <tr>
-                        <th>From</th>
-                        <th>Subject</th>
-                        <th>Received</th>
-                        <th>Spam?</th>
-                        <th>Spam Probability</th>
-                    </tr>
-                </thead>
-                <tbody id="inbox-body">
-                    <tr>
-                        <td colspan="5" style="text-align:center; color:#888; font-size:13px;">
-                            Loading inbox…
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-
-    <!-- === Manual Spam Check (only Scan & Log) === -->
-    <section
-        style="margin-top:24px; background:#fff; border-radius:12px; padding:16px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
-        <h2 style="margin:0 0 12px 0; font-size:18px;">Manual Spam Check</h2>
-        <p style="margin:0 0 8px 0; color:#666;">
-            Paste an email body and run a scan. The result will be logged and the dashboard tiles will update.
-        </p>
-
-        <textarea id="emailText" rows="6" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:8px;"
-            placeholder="Paste email text here..."></textarea>
-
-        <div style="display:flex; gap:12px; align-items:center; margin-top:10px; flex-wrap:wrap;">
-            <label>Threshold:
-                <input id="threshold" type="number" min="0" max="1" step="0.05" value="0.5"
-                    style="margin-left:6px; width:90px; padding:6px; border:1px solid #ddd; border-radius:6px;">
-            </label>
-
-            <button id="btnScan"
-                style="padding:10px 14px; border:none; border-radius:8px; background:#10b981; color:#fff; font-weight:600; cursor:pointer;">
-                Scan &amp; Log (update dashboard)
-            </button>
-
-            <span id="status" style="margin-left:auto; color:#444;"></span>
-        </div>
-    </section>
-
-    <!-- === Model Evaluation Charts === -->
-    <section style="margin-top:24px;">
-        <h2 style="font-size:18px; margin-bottom:10px;">Model Evaluation (scikit-learn)</h2>
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
-            <div style="background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
-                <h3 style="margin:0 0 8px 0; font-size:16px;">ROC Curve</h3>
-                <img id="rocImg" src="/charts/roc.png" style="width:100%; border-radius:8px;" alt="ROC Curve">
-            </div>
-            <div style="background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
-                <h3 style="margin:0 0 8px 0; font-size:16px;">Precision–Recall</h3>
-                <img id="prImg" src="/charts/pr.png" style="width:100%; border-radius:8px;" alt="Precision–Recall">
-            </div>
-            <div style="background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
-                <h3 style="margin:0 0 8px 0; font-size:16px;">Confusion Matrix</h3>
-                <img id="cmImg" src="/charts/confusion.png" style="width:100%; border-radius:8px;"
-                    alt="Confusion Matrix">
-            </div>
-        </div>
-    </section>
 
     <script>
         // ---------------------------
@@ -441,3 +486,4 @@
 </body>
 
 </html>
+
