@@ -453,7 +453,7 @@ def outlook_scan():
 
     headers = {"Authorization": f"Bearer {access_token}"}
     params = {
-        "$top": 20,  # last 20 messages for now
+        "$top": 20,  # last 20 messages
         "$select": "id,subject,from,receivedDateTime,bodyPreview"
     }
 
@@ -476,20 +476,41 @@ def outlook_scan():
     cursor = conn.cursor()
 
     scan_time = datetime.now().strftime("%I:%M %p")
-
     inbox_scanned = 0
     inbox_spam = 0
     classified_messages = []
 
     for m in raw_messages:
+        # ----- Clean subject + text for the model -----
         subject = (m.get("subject") or "").strip()
         preview = (m.get("bodyPreview") or "").strip()
         text_for_model = f"{subject}\n\n{preview}"
 
+        # ----- Run ML -----
         prob_spam = float(spam_model.predict_proba([text_for_model])[0])
         is_spam = prob_spam >= 0.5
         confidence = round(prob_spam * 100.0, 2)
 
+        # ----- CLEAN "FROM" -----
+        from_info = (m.get("from") or {}).get("emailAddress", {}) or {}
+        from_name = (from_info.get("name") or "").strip()
+        from_address = (from_info.get("address") or "").strip()
+
+        # If the address is that long /O=FIRST ORGANIZATION/... thing, ignore it
+        if from_address.startswith("/O="):
+            from_address = ""
+
+        display_from = from_name or from_address or "Unknown sender"
+
+        # ----- CLEAN "RECEIVED" (just date) -----
+        received_raw = m.get("receivedDateTime") or ""
+        # Example: "2025-11-12T23:00:29Z" -> "2025-11-12"
+        if "T" in received_raw:
+            received_display = received_raw.split("T", 1)[0]
+        else:
+            received_display = received_raw
+
+        # ----- Log into scan_history (unchanged logic) -----
         cursor.execute(
             """
             INSERT INTO scan_history (scan_time, is_spam, confidence)
@@ -502,12 +523,13 @@ def outlook_scan():
         if is_spam:
             inbox_spam += 1
 
+        # ----- What goes back to the frontend -----
         classified_messages.append({
             "id": m.get("id"),
-            "from": (m.get("from") or {}).get("emailAddress", {}).get("address"),
-            "subject": subject,
-            "received": m.get("receivedDateTime"),
-            "prob_spam": prob_spam,
+            "from": display_from,
+            "subject": subject or "(no subject)",
+            "received": received_display,
+            "prob_spam": prob_spam,   # keep as 0–1, frontend multiplies by 100
             "is_spam": is_spam,
         })
 
@@ -690,9 +712,14 @@ def add_scan():
 # Outlook helper APIs
 # -------------------------------
 
-
 @app.route("/api/outlook/messages", methods=["GET"])
 def outlook_messages():
+    """
+    Return a cleaned list of Outlook messages for the dashboard inbox table.
+    - FROM: use display name or simple email (no /O=FIRST ORGANIZATION... strings)
+    - RECEIVED: date only (YYYY-MM-DD)
+    - prob_spam: 0–1 (frontend multiplies by 100)
+    """
     if 'username' not in session:
         return jsonify({"error": "Unauthorized"}), 401
 
@@ -713,7 +740,7 @@ def outlook_messages():
     )
 
     print("GRAPH /me/messages STATUS:", graph_res.status_code)
-    print("GRAPH /me/messages BODY:", graph_res.text)
+    print("GRAPH /me/messages BODY:", graph_res.text[:500])
 
     if graph_res.status_code != 200:
         return jsonify({
@@ -727,21 +754,39 @@ def outlook_messages():
 
     results = []
     for msg in messages:
+        # ----- FROM (clean) -----
         from_info = (msg.get("from") or {}).get("emailAddress", {}) or {}
-        from_addr = from_info.get("address", "")
-        subject = msg.get("subject") or ""
-        preview = msg.get("bodyPreview") or ""
-        text = f"{subject}\n{preview}"
+        from_name = (from_info.get("name") or "").strip()
+        from_addr = (from_info.get("address") or "").strip()
 
+        # Hide the long /O=FIRST ORGANIZATION/... strings
+        if from_addr.startswith("/O="):
+            from_addr = ""
+
+        display_from = from_name or from_addr or "Unknown sender"
+
+        # ----- SUBJECT + PREVIEW for model -----
+        subject = (msg.get("subject") or "").strip()
+        preview = (msg.get("bodyPreview") or "").strip()
+        text = f"{subject}\n\n{preview}"
+
+        # ----- RECEIVED → date only -----
+        received_raw = msg.get("receivedDateTime") or ""
+        if "T" in received_raw:
+            received_display = received_raw.split("T", 1)[0]
+        else:
+            received_display = received_raw
+
+        # ----- Spam prediction -----
         prob_spam = float(spam_model.predict_proba([text])[0])
         is_spam = prob_spam >= 0.5
 
         results.append({
             "id": msg.get("id"),
-            "from": from_addr,
-            "subject": subject,
-            "received": msg.get("receivedDateTime"),
-            "prob_spam": prob_spam,
+            "from": display_from,
+            "subject": subject or "(no subject)",
+            "received": received_display,
+            "prob_spam": prob_spam,   # 0–1, frontend shows %
             "is_spam": is_spam
         })
 
