@@ -114,6 +114,17 @@
             box-shadow: 0 8px 24px rgba(0, 0, 0, .06);
         }
 
+        .inbox-table-wrapper {
+            max-height: 300px;
+            /* adjust this height if you want more/less visible rows */
+            overflow-y: auto;
+            /* vertical scrollbar when there are many rows */
+            border: 1px solid #eee;
+            /* optional: subtle border around the scroll area */
+            border-radius: 8px;
+            /* matches your card look */
+        }
+
         .inbox-table {
             width: 100%;
             border-collapse: collapse;
@@ -202,25 +213,29 @@
             Showing recent messages pulled from the connected Outlook inbox, with our spam model’s prediction.
         </p>
 
-        <table class="inbox-table">
-            <thead>
-                <tr>
-                    <th>From</th>
-                    <th>Subject</th>
-                    <th>Received</th>
-                    <th>Spam?</th>
-                    <th>Spam Probability</th>
-                </tr>
-            </thead>
-            <tbody id="inbox-body">
-                <tr>
-                    <td colspan="5" style="text-align:center; color:#888; font-size:13px;">
-                        Loading inbox…
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        <!-- NEW WRAPPER -->
+        <div class="inbox-table-wrapper">
+            <table class="inbox-table">
+                <thead>
+                    <tr>
+                        <th>From</th>
+                        <th>Subject</th>
+                        <th>Received</th>
+                        <th>Spam?</th>
+                        <th>Spam Probability</th>
+                    </tr>
+                </thead>
+                <tbody id="inbox-body">
+                    <tr>
+                        <td colspan="5" style="text-align:center; color:#888; font-size:13px;">
+                            Loading inbox…
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     </section>
+
 
     <!-- === Manual Spam Check (only Scan & Log) === -->
     <section
