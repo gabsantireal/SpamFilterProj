@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Disconnect Outlook</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 40px 60px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            backdrop-filter: blur(8px);
+            max-width: 520px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            color: #fff;
+        }
+
+        p {
+            font-size: 1.05rem;
+            margin-bottom: 24px;
+            color: #f0f0f0;
+        }
+
+        .warning {
+            font-size: 0.95rem;
+            margin-bottom: 28px;
+            color: #ffe4e6;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn-primary,
+        .btn-secondary {
+            border: none;
+            padding: 12px 24px;
+            font-size: 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s ease;
+        }
+
+        .btn-primary {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #b91c1c;
+        }
+
+        .btn-secondary {
+            background: #e5e7eb;
+            color: #111827;
+        }
+
+        .btn-secondary:hover {
+            background: #d1d5db;
+        }
+
+        .back-link {
+            margin-top: 20px;
+            font-size: 0.95rem;
+        }
+
+        .back-link a {
+            color: #ffcccc;
+            text-decoration: none;
+        }
+
+        .back-link a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Disconnect Outlook?</h1>
+        <p>You’re about to disconnect your Outlook account from Spam Scanner.</p>
+        <p class="warning">
+            After disconnecting, your dashboard will no longer show inbox data or scan new Outlook messages.
+        </p>
+
+        <form method="POST" action="{{ url_for('disconnect') }}">
+            <div class="buttons">
+                <button type="submit" class="btn-primary">
+                    Yes, Disconnect Outlook
+                </button>
+                <button type="button" class="btn-secondary" onclick="window.location.href='{{ url_for('dashboard') }}'">
+                    Cancel
+                </button>
+            </div>
+        </form>
+
+        <div class="back-link">
+            <a href="{{ url_for('dashboard') }}">← Back to Dashboard</a>
+        </div>
+    </div>
+</body>
+</html>

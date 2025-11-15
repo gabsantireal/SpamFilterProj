@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy & Security - Spam Scanner</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .privacy-container {
+            background: white;
+            padding: 40px 35px;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 520px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .privacy-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .icon {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .icon span {
+            font-size: 48px;
+            display: inline-block;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #777;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .section-title {
+            font-weight: 600;
+            color: #444;
+            margin-bottom: 6px;
+            font-size: 14px;
+        }
+
+        ul {
+            margin-left: 18px;
+            margin-bottom: 16px;
+            color: #555;
+            font-size: 14px;
+        }
+
+        ul li {
+            margin-bottom: 4px;
+        }
+
+        .box {
+            background: #f7f7ff;
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 13px;
+            color: #444;
+            margin-bottom: 18px;
+            border-left: 4px solid #667eea;
+        }
+
+        .ack-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            color: #444;
+        }
+
+        .ack-row input[type="checkbox"] {
+            margin-top: 3px;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 10px 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid #c33;
+            font-size: 13px;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 5px;
+        }
+
+        .btn-primary {
+            flex: 1;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .btn-secondary {
+            padding: 12px;
+            background: #f3f4f6;
+            color: #444;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .btn-secondary:hover {
+            background: #e5e7eb;
+        }
+
+        .note {
+            margin-top: 12px;
+            font-size: 12px;
+            color: #777;
+            text-align: center;
+        }
+
+        @media (max-width: 480px) {
+            .privacy-container {
+                padding: 30px 22px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="privacy-container">
+        <div class="icon">
+            <span>🔐</span>
+        </div>
+
+        <h1>Privacy & Security</h1>
+        <p class="subtitle">Before connecting Outlook, please review how your data is used.</p>
+
+        {% if error %}
+            <div class="error">{{ error }}</div>
+        {% endif %}
+
+        <div class="box">
+            <div class="section-title">What Spam Scanner can access:</div>
+            <ul>
+                <li>Your email <strong>sender</strong>, <strong>subject</strong>, and message <strong>content</strong>.</li>
+            </ul>
+            <div class="section-title">What we do with this data:</div>
+            <ul>
+                <li>Classify messages as spam or not spam using our machine learning model.</li>
+                <li>Show you summary statistics based on these messages.</li>
+            </ul>
+            <div class="section-title">What we <em>do not</em> do:</div>
+            <ul>
+                <li>We do not use your inbox for advertising or marketing.</li>
+            </ul>
+        </div>
+
+        <form method="POST" action="{{ url_for('privacy') }}" id="privacyForm">
+            <div class="ack-row">
+                <input type="checkbox" id="accept_privacy" name="accept_privacy">
+                <label for="accept_privacy">
+                    I understand how my Outlook data will be used and I agree to continue.
+                </label>
+            </div>
+
+            <div class="button-row">
+                <button type="submit" class="btn-primary" id="continueBtn" disabled>
+                    I Agree &amp; Continue
+                </button>
+                <button type="button" class="btn-secondary" onclick="window.location.href='{{ url_for('logout') }}'">
+                    Cancel
+                </button>
+            </div>
+        </form>
+
+        <p class="note">
+            You can stop using Outlook with Spam Scanner at any time by disconnecting.
+        </p>
+    </div>
+
+    <script>
+        const checkbox = document.getElementById('accept_privacy');
+        const continueBtn = document.getElementById('continueBtn');
+
+        checkbox.addEventListener('change', () => {
+            continueBtn.disabled = !checkbox.checked;
+        });
+    </script>
+</body>
+</html>

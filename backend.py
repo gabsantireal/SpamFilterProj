@@ -338,16 +338,42 @@ def login():
 def post_login():
     if 'username' not in session:
         return redirect(url_for('login'))
+
     if outlook_connected():
         return redirect(url_for('dashboard'))
+
+    # If they haven't acknowledged privacy yet, send them there first
+    if not session.get('privacy_ack'):
+        return redirect(url_for('privacy'))
+
+    # After acknowledgment, go to connect
     return redirect(url_for('connect'))
+
+
+@app.route('/privacy', methods=['GET', 'POST'])
+def privacy():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+
+    if request.method == 'POST':
+        acknowledged = request.form.get('accept_privacy')
+        if not acknowledged:
+            # Show the same page with an error
+            return render_template('privacy.html',
+                                   error="You must acknowledge the privacy notice before continuing.")
+
+        # Mark in the session that they accepted
+        session['privacy_ack'] = True
+        return redirect(url_for('connect'))
+
+    # GET – just show the page
+    return render_template('privacy.html')
 
 @app.route('/dashboard')
 def dashboard():
     if 'username' not in session:
         return redirect(url_for('login'))
-    if not outlook_connected():
-        return redirect(url_for('connect'))
+
     stats = get_dashboard_stats()
     return render_template(
         'dashboard.html',
@@ -378,9 +404,16 @@ def blocked():
 def connect():
     if 'username' not in session:
         return redirect(url_for('login'))
+
+    # Force users through the privacy page first
+    if not session.get('privacy_ack'):
+        return redirect(url_for('privacy'))
+
     if outlook_connected():
         return redirect(url_for('dashboard'))
+
     return render_template('connect.html')
+
 
 
 @app.route("/outlook/auth")
@@ -401,6 +434,27 @@ def outlook_auth():
     _save_token_cache(cache)
     return jsonify({"url": auth_url})
 
+@app.route('/disconnect', methods=['GET', 'POST'])
+def disconnect():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+
+    if request.method == 'POST':
+        # --- actually disconnect Outlook ---
+        session.pop("ms_access_token", None)
+        session.pop("ms_username", None)
+        session["outlook_connected"] = False
+
+        # Reset in-memory stats so tiles show "empty" numbers
+        SCAN_STATS["emails_scanned"] = 0
+        SCAN_STATS["spam_found"] = 0
+        SCAN_STATS["last_scan"] = None
+
+        # After disconnect, go straight back to dashboard
+        return redirect(url_for('dashboard'))
+
+    # GET → show confirmation page
+    return render_template('disconnect.html')
 
 @app.route("/outlook/callback")
 def outlook_callback():
