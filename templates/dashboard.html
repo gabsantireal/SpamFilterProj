@@ -222,12 +222,13 @@
         </table>
     </section>
 
-    <!-- === Manual Test & Scan === -->
+    <!-- === Manual Spam Check (only Scan & Log) === -->
     <section
         style="margin-top:24px; background:#fff; border-radius:12px; padding:16px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
         <h2 style="margin:0 0 12px 0; font-size:18px;">Manual Spam Check</h2>
-        <p style="margin:0 0 8px 0; color:#666;">Paste an email body and either classify it (no save) or scan & log
-            (updates the dashboard).</p>
+        <p style="margin:0 0 8px 0; color:#666;">
+            Paste an email body and run a scan. The result will be logged and the dashboard tiles will update.
+        </p>
 
         <textarea id="emailText" rows="6" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:8px;"
             placeholder="Paste email text here..."></textarea>
@@ -238,14 +239,9 @@
                     style="margin-left:6px; width:90px; padding:6px; border:1px solid #ddd; border-radius:6px;">
             </label>
 
-            <button id="btnClassify"
-                style="padding:10px 14px; border:none; border-radius:8px; background:#4f46e5; color:#fff; font-weight:600; cursor:pointer;">
-                Classify (no save)
-            </button>
-
             <button id="btnScan"
                 style="padding:10px 14px; border:none; border-radius:8px; background:#10b981; color:#fff; font-weight:600; cursor:pointer;">
-                Scan & Log (update dashboard)
+                Scan &amp; Log (update dashboard)
             </button>
 
             <span id="status" style="margin-left:auto; color:#444;"></span>
@@ -372,7 +368,7 @@
         // ---------------------------
         async function runOutlookScanAndRefresh() {
             try {
-                // 1) Kick off Outlook inbox scan (runs ML, updates DB stats)
+                // 1) Kick off Outlook inbox scan (runs ML, updates stats)
                 const scanRes = await fetch("/api/outlook/scan", {
                     method: "POST"
                 });
@@ -394,37 +390,19 @@
         document.addEventListener("DOMContentLoaded", runOutlookScanAndRefresh);
 
         // ---------------------------
-        // Manual classify + scan buttons
+        // Manual Scan & Log button
         // ---------------------------
         const $text = document.getElementById("emailText");
         const $thr = document.getElementById("threshold");
         const $stat = document.getElementById("status");
 
-        document.getElementById("btnClassify").addEventListener("click", async () => {
-            const text = ($text.value || "").trim();
-            const threshold = parseFloat($thr.value || "0.5");
-            if (!text) { $stat.textContent = "Please paste some text."; return; }
-
-            $stat.textContent = "Classifying…";
-            try {
-                const res = await fetch("/api/classify", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ text, threshold })
-                });
-                const out = await res.json();
-                const pct = (out.prob_spam * 100).toFixed(1);
-                const label = out.label ? "SPAM" : "HAM";
-                $stat.textContent = `Result: ${pct}% → ${label} (threshold ${out.threshold})`;
-            } catch {
-                $stat.textContent = "Error classifying text.";
-            }
-        });
-
         document.getElementById("btnScan").addEventListener("click", async () => {
             const text = ($text.value || "").trim();
             const threshold = parseFloat($thr.value || "0.5");
-            if (!text) { $stat.textContent = "Please paste some text."; return; }
+            if (!text) {
+                $stat.textContent = "Please paste some text.";
+                return;
+            }
 
             $stat.textContent = "Scanning & logging…";
             try {
