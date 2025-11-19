@@ -3,7 +3,7 @@ from datetime import datetime
 import os
 import sqlite3
 import requests
-import msal
+import msal 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -13,12 +13,10 @@ from sklearn.metrics import roc_curve, auc, precision_recall_curve, ConfusionMat
 from ml.serve import SpamModel
 from io import BytesIO
 from urllib.parse import unquote
-
-
+ 
+ # Flask name, secret key
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
-
-DATABASE = "spam_scanner.db"
 
 # ============================================
 #             MICROSOFT OAUTH
@@ -29,6 +27,7 @@ MS_CLIENT_SECRET = "JQw8Q~eX35csTizEUqlCVOIIN9jySD5q~zqtfbnW"
 MS_REDIRECT_URI = "http://localhost:5000/outlook/callback"
 MS_SCOPES = ["User.Read", "Mail.Read"]
 
+#MSAL Helper to request tokens
 def msal_app(cache=None):
     return msal.ConfidentialClientApplication(
         MS_CLIENT_ID,
@@ -38,19 +37,27 @@ def msal_app(cache=None):
     )
 
 # ============================================
-#                DATABASE HELPERS
+#                DATABASE
 # ============================================
+
+# Database Created
+DATABASE = "spam_scanner.db"
+
+# Opens connection to database
 def get_db():
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
     return conn
 
+# Startup function 
+# Creates required database tables and runs one time when backend starts
 def init_db():
     with app.app_context():
         conn = get_db()
+        # Executes SQL instructions to database
         cur = conn.cursor()
 
-        # User login
+        # Users
         cur.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -59,7 +66,7 @@ def init_db():
             )
         """)
 
-        # Store only summary scan history
+        # Scan_stats
         cur.execute("""
             CREATE TABLE IF NOT EXISTS scan_stats (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -70,7 +77,7 @@ def init_db():
             )
         """)
 
-        # Individual scan logs
+        # Scan_history
         cur.execute("""
             CREATE TABLE IF NOT EXISTS scan_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -80,7 +87,7 @@ def init_db():
             )
         """)
 
-        # NEW: manually blocked emails
+        # Blocked emails
         cur.execute("""
             CREATE TABLE IF NOT EXISTS blocked_emails (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -90,6 +97,8 @@ def init_db():
         """)
 
         # Seed one stats row
+        # When dashboard is brand new, it will crash without seeding a row 
+        # Populates dashboard with 0 values
         cur.execute("SELECT COUNT(*) FROM scan_stats")
         if cur.fetchone()[0] == 0:
             cur.execute("""
@@ -99,7 +108,6 @@ def init_db():
 
         conn.commit()
         conn.close()
-
 
 init_db()
 
@@ -194,6 +202,7 @@ def index():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    import time
     if "username" in session:
         return redirect(url_for("post_login"))
 
@@ -202,13 +211,16 @@ def login():
         u = request.form.get("username", "")
         p = request.form.get("password", "")
 
+        #Looks username and password in database table 
         conn = get_db()
         cur = conn.cursor()
         cur.execute("SELECT * FROM users WHERE username=?", (u,))
         user = cur.fetchone()
         conn.close()
 
+        # If balid adds username to session
         if user and p == "password123":   # simple for class demo
+            time.sleep(2)
             session["username"] = u
             return redirect(url_for("post_login"))
         error = "Invalid username or password"
@@ -237,7 +249,7 @@ def privacy():
         return redirect(url_for("login"))
 
     if request.method == "POST":
-        # The user checked a box or clicked accept
+        # The user checked the box
         session["privacy_ack"] = True
         return redirect(url_for("connect"))
 
@@ -262,13 +274,14 @@ def disconnect():
     if "username" not in session:
         return redirect(url_for("login"))
 
-    # STEP 1: If it's a GET request → show the disconnect confirmation page
+    # If it's a GET request → show the disconnect confirmation page
     if request.method == "GET":
         return render_template("disconnect.html")
 
-    # STEP 2: If it's a POST request → actually disconnect Outlook
+    # If it's a POST request → actually disconnect Outlook
+    # Take away token
     session.pop("ms_access_token", None)
-    session.pop("privacy_ack", None)  # optional: force privacy flow again if desired
+    session.pop("privacy_ack", None) 
 
     return redirect(url_for("dashboard"))
 
@@ -298,12 +311,6 @@ def connect():
     return render_template("connect.html")
 
 
-@app.route("/relogin")
-def relogin():
-    # Clear session and go to login page
-    session.clear()
-    return redirect(url_for("login"))
-
 @app.route("/outlook/auth")
 def outlook_auth():
     app_obj = msal_app()
@@ -314,14 +321,18 @@ def outlook_auth():
 
 @app.route("/outlook/callback")
 def outlook_callback():
+    #Recieves code from Microsoft and exchanges it for access_token
     code = request.args.get("code")
     if not code:
         return "Missing code", 400
 
     app_obj = msal_app()
 
+    #Authorization code is exchanged for access token
+    #Access token is needed for messages
     result = app_obj.acquire_token_by_authorization_code(
         code,
+        #Permissions allowed, read user info and read mail
         scopes=MS_SCOPES,
         redirect_uri=MS_REDIRECT_URI
     )
@@ -329,8 +340,15 @@ def outlook_callback():
     if "access_token" not in result:
         return "Microsoft login failed", 400
 
+    #Once gotten token go to the dashboard
     session["ms_access_token"] = result["access_token"]
     return redirect(url_for("dashboard"))
+
+@app.route("/relogin")
+def relogin():
+    # Clear session and go to login page
+    session.clear()
+    return redirect(url_for("login"))
 
 # ============================================
 #         OUTLOOK INBOX → CLASSIFICATION
@@ -341,12 +359,14 @@ def outlook_messages():
     if "ms_access_token" not in session:
         return jsonify({"error": "Outlook not connected"}), 400
 
+    #Gets top 20 messages for inbox on dashboard
     headers = {"Authorization": f"Bearer {session['ms_access_token']}"}
     params = {
         "$top": 20,
         "$select": "id,subject,bodyPreview,from,receivedDateTime"
     }
 
+    #Get messages based on parameters set
     res = requests.get(
         "https://graph.microsoft.com/v1.0/me/messages",
         headers=headers,
@@ -359,15 +379,18 @@ def outlook_messages():
             "status": res.status_code
         }), 500
 
+    #Extarct the value from each
     messages = res.json().get("value", [])
     output = []
 
+    #Loop through each email, predict spam probability
     for m in messages:
         subject = m.get("subject", "(no subject)")
         preview = m.get("bodyPreview", "")
         text = subject + "\n\n" + preview
         prob = float(spam_model.predict_proba([text])[0])
 
+        #Ensures emailaddress, name or "Unknown" is shown
         sender_info = (m.get("from") or {}).get("emailAddress", {})
         sender = (
             sender_info.get("name")
@@ -379,6 +402,7 @@ def outlook_messages():
         if "T" in received:
             received = received.split("T")[0]
 
+    #Add everything to output list
         output.append({
             "from": sender,
             "subject": subject,
@@ -397,11 +421,13 @@ def api_stats():
     """
     Dashboard tiles: show stats based ONLY on the connected Outlook inbox.
     """
+    #Use access token, calls microsoft graph to get all inbox pages
     summary, err = compute_outlook_summary()
     if err:
         m, c = err
         return jsonify({"error": m}), c
 
+    #Get current time
     now = datetime.now().strftime("%I:%M %p")
 
     return jsonify({
@@ -448,7 +474,6 @@ def manual_scan():
 # ============================================
 @app.route("/api/blocked-emails", methods=["GET", "POST"])
 def api_blocked_emails():
-    # /blocked page is already protected; no extra session check needed here
     conn = get_db()
     cur = conn.cursor()
 
@@ -458,13 +483,14 @@ def api_blocked_emails():
         rows = cur.fetchall()
         conn.close()
 
+        #Fetch all rows turn them into dictonaries 
         emails = [
             {"email": row["email"], "added_at": row["added_at"], "source": "manual"}
             for row in rows
         ]
         return jsonify(emails)
 
-    # POST: add a new blocked email
+    # POST: add a new blocked email using INSERT/IGNORE
     data = request.get_json() or {}
     email = (data.get("email") or "").strip().lower()
     added_at = data.get("added_at") or datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -474,6 +500,7 @@ def api_blocked_emails():
         return jsonify({"message": "Email is required"}), 400
 
     try:
+        #If email already exists ignore
         cur.execute(
             "INSERT OR IGNORE INTO blocked_emails (email, added_at) VALUES (?, ?)",
             (email, added_at),
@@ -488,6 +515,7 @@ def api_blocked_emails():
 
 @app.route("/api/blocked-emails/<path:email>", methods=["DELETE"])
 def api_delete_blocked_email(email):
+    #format
     decoded = unquote(email).strip().lower()
     conn = get_db()
     cur = conn.cursor()
@@ -540,6 +568,7 @@ def outlook_all_messages():
 
         data = res.json()
         messages = data.get("value", [])
+        #For each message extract this data and append them
         for m in messages:
             subject = m.get("subject", "(no subject)")
             preview = m.get("bodyPreview", "")
@@ -564,6 +593,8 @@ def outlook_all_messages():
 # ============================================
 #           MODEL EVALUATION CHARTS
 # ============================================
+
+#Shares evaluation data
 def load_eval_data():
     """
     Load evaluation CSV and compute predictions for the ML charts.
@@ -575,23 +606,28 @@ def load_eval_data():
     if EVAL_CACHE is not None:
         return EVAL_CACHE
 
+    #Read data from val.csv: emails and 0,1
     df = pd.read_csv("data/val.csv")
     X = df["text"].astype(str).tolist()
     y = df["spam"].astype(int)
 
     # Model output → 1D NumPy array of floats
+    # SPAM PROBABILITY OF EACH EMAIL
     y_score = np.array(spam_model.predict_proba(X), dtype=float).ravel()
     # Threshold probabilities at 0.5 to get predicted labels
+    # PREDICATED LABEL USING 0.5 THRESHOLD 
     y_pred = (y_score >= 0.5).astype(int)
 
     # store in the cache
     EVAL_CACHE = (y, y_score, y_pred)
     return EVAL_CACHE
 
-
+# X-axis: shows how often ham is incorrectly labeled as spam 
+# Y-axis: how often spam is correctly dectected 
 @app.route("/charts/roc.png")
 def chart_roc():
     y, y_score, _ = load_eval_data()
+    #Compute FPR=False Positive Rate, TPR= True Positive Rate
     fpr, tpr, _ = roc_curve(y, y_score)
     roc_auc = auc(fpr, tpr)
 
@@ -612,6 +648,9 @@ def chart_roc():
 def chart_pr():
     y, y_score, _ = load_eval_data()
     precision, recall, _ = precision_recall_curve(y, y_score)
+    # PRECISIOON: How many were actually spam?
+    # RECALL: How many spam emails did we actually catch?
+    # Gives area under the curve 
     pr_auc = auc(recall, precision)
     fig, ax = plt.subplots(figsize=(4, 4), dpi=150)
     ax.plot(recall, precision, label=f"AP={pr_auc:.3f}")
@@ -625,6 +664,7 @@ def chart_pr():
     buf.seek(0)
     return send_file(buf, mimetype="image/png")
 
+# 2x2 CONFUSION MATRIX
 @app.route("/charts/confusion.png")
 def chart_confusion():
     y, _, y_pred = load_eval_data()
@@ -637,6 +677,8 @@ def chart_confusion():
     buf.seek(0)
     return send_file(buf, mimetype="image/png")
 
+#LIVE SNAPSHOT OF MODEL CLASSIFYING USER'S INBOX
+#BASED ON OUTLOOK NOT VAL.CSV
 @app.route("/charts/inbox_summary.png")
 def chart_inbox_summary():
     """

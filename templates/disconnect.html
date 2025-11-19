@@ -107,11 +107,16 @@
             After disconnecting, your dashboard will no longer show inbox data or scan new Outlook messages.
         </p>
 
+    <!--Sends request to /disconnect-->
         <form method="POST" action="{{ url_for('disconnect') }}">
             <div class="buttons">
                 <button type="submit" class="btn-primary">
                     Yes, Disconnect Outlook
                 </button>
+                <!--Sends user back to dashboard-->
+                <!--Disconnect removes access token-->
+
+                <!--Button does not do anything but redirect back to Dashboard-->
                 <button type="button" class="btn-secondary" onclick="window.location.href='{{ url_for('dashboard') }}'">
                     Cancel
                 </button>

@@ -201,14 +201,17 @@
             </ul>
         </div>
 
+<!--Routes to /privacy route -->
         <form method="POST" action="{{ url_for('privacy') }}" id="privacyForm">
             <div class="ack-row">
+                <!--Checkbox to accept privacy-->
                 <input type="checkbox" id="accept_privacy" name="accept_privacy">
                 <label for="accept_privacy">
                     I understand how my Outlook data will be used and I agree to continue.
                 </label>
             </div>
 
+            <!--If user agrees backend sets session["privacy_ack"] = True -->
             <div id="privacy-error" class="error" style="display: none;">
                 Please check the box above before continuing.
             </div>
@@ -237,7 +240,9 @@
     // When the form is submitted, make sure the box is checked
     form.addEventListener('submit', (e) => {
         if (!checkbox.checked) {
-            e.preventDefault();  // stop the POST
+            // Form is not sent and error box is shown above
+            // Prevents error from backend (client-side validation)
+            e.preventDefault();  
             if (errorBox) {
                 errorBox.style.display = 'block';
                 errorBox.textContent = 'Please check the box above before continuing.';

@@ -309,7 +309,6 @@
         <h1>Sign In</h1>
         <p class="subtitle">Access your Spam Scanner dashboard</p>
 
-
         <div id="messageContainer"></div>
 
         <form method="POST" action="/login" id="loginForm">
@@ -317,6 +316,7 @@
                 <label for="username">Username</label>
                 <div class="input-wrapper">
                     <span class="input-icon">👤</span>
+                    <!--You cannot submit with empty fields-->
                     <input type="text" id="username" name="username" placeholder="Enter your username" required
                         autofocus>
                 </div>
@@ -330,6 +330,7 @@
                 </div>
             </div>
 
+            <!--These pages do not exist but are here to show potential for future functionality-->
             <div class="forgot-password">
                 <a href="/forgot-password">Forgot password?</a>
             </div>
@@ -354,6 +355,7 @@
 
     <script>
         // Handle form submission with loading state
+        // Does not affect authentication
         const loginForm = document.getElementById('loginForm');
         const loginBtn = document.getElementById('loginBtn');
 

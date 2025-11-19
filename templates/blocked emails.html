@@ -343,10 +343,13 @@
     </div>
 
     <script>
+        //Back to Dashboard Button
         function goToDashboard() {
             window.location.href = '/dashboard';
         }
-
+        //Shows message type when user adds blocked email to list
+        //Succes, error or info message is displayed
+        //Shows message box for 4 seconds 
         function showMessage(text, type) {
             const messageEl = document.getElementById('message');
             messageEl.textContent = text;
@@ -356,12 +359,17 @@
             }, 4000);
         }
 
+        // Prevents malicious HTML from being inserted into the page 
+        // Creates temporary div, converts to text
+        // Returns safe text
         function escapeHtml(text) {
             const div = document.createElement('div');
             div.textContent = text;
             return div.innerHTML;
         }
 
+        //Checks if string is an email address
+        //Checks format 'letter,number@domainname.domain extension'
         function validateEmail(email) {
             const pattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
             return pattern.test(email);
@@ -369,12 +377,14 @@
 
         async function loadBlockedEmails() {
             try {
+                //If there is no error on backend side, added email added to blocked list 
                 const response = await fetch('/api/blocked-emails');
                 if (!response.ok) {
                     showMessage('Error loading blocked emails', 'error');
                     return;
                 }
                 const emails = await response.json();
+                //Update visual list on the page
                 displayBlockedEmails(emails);
             } catch (error) {
                 console.error('Error loading blocked emails:', error);
@@ -383,9 +393,11 @@
         }
 
     function displayBlockedEmails(emails) {
+        //Get list element and update count
         const listEl = document.getElementById('emailList');
         document.getElementById('emailCount').textContent = emails.length;
 
+        //If there are no blocked emails, show a message
         if (!emails.length) {
             listEl.innerHTML = `
                 <div class="empty-state">
@@ -394,7 +406,9 @@
             `;
             return;
         }
-
+        
+        //If there are emails, creates a list of blocked emails,
+        // Shows email, date added and remove button
         listEl.innerHTML = emails.map(item => `
             <li class="email-item">
                 <div class="email-info">
@@ -408,13 +422,15 @@
                 </div>
                 <button class="btn-danger" onclick="removeEmail('${escapeHtml(item.email)}')">Remove</button>
             </li>
-        `).join('');
+        `).join(''); //Array of strings --> one HTML string
     }
 
         async function addEmail() {
+            //Get user's typed email, remove spaces and convert to lowercase
             const input = document.getElementById('emailInput');
             const email = input.value.trim().toLowerCase();
 
+            //if empty
             if (!email) {
                 showMessage('Please enter an email address', 'error');
                 return;
@@ -426,6 +442,7 @@
             }
 
             try {
+                //Write input into blocked_emails table with email and timestamp
                 const response = await fetch('/api/blocked-emails', {
                     method: 'POST',
                     headers: {
@@ -441,6 +458,7 @@
 
                 if (response.ok) {
                     showMessage(result.message || `${email} has been blocked`, 'success');
+                    //List updated
                     input.value = '';
                     loadBlockedEmails();
                 } else {
@@ -453,10 +471,11 @@
         }
 
         async function removeEmail(email) {
+            //If cancel return
             if (!confirm(`Remove ${email} from blocked list?`)) {
                 return;
             }
-
+            //If confirm delete, send request to backend
             try {
                 const response = await fetch(`/api/blocked-emails/${encodeURIComponent(email)}`, {
                     method: 'DELETE'
@@ -465,6 +484,7 @@
 
                 if (response.ok) {
                     showMessage(result.message || `${email} has been removed`, 'success');
+                    //List is updated
                     loadBlockedEmails();
                 } else {
                     showMessage(result.message || 'Error removing email', 'error');
@@ -481,6 +501,7 @@ async function clearAllBlocked() {
     }
 
     try {
+        //Send request to blocked-emails/clear
         const clearRes = await fetch('/api/blocked-emails/clear', { method: 'POST' });
 
         if (clearRes.ok) {
@@ -496,10 +517,13 @@ async function clearAllBlocked() {
 }
 
         async function loadInbox() {
+            //inboxList: where email items will be inserted 
+            //inboxEmpty: placeholder text
             const listEl = document.getElementById('inboxList');
             const emptyEl = document.getElementById('inboxEmpty');
 
             try {
+                //Talks to Microsoft Graph, fetches messages
                 const response = await fetch('/api/outlook/all_messages');
                 const data = await response.json();
 
@@ -514,8 +538,10 @@ async function clearAllBlocked() {
                     return;
                 }
 
+                //If messages exist remove place holder text
                 emptyEl.remove();
 
+                //Each subject shows from:, recieved:, inbox label and subject line
                 listEl.innerHTML = messages.map(m => `
                     <li class="email-item">
                         <div class="email-info">
@@ -535,6 +561,7 @@ async function clearAllBlocked() {
             }
         }
 
+        //User can press enter to add an email
         document.getElementById('emailInput').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
@@ -542,6 +569,7 @@ async function clearAllBlocked() {
             }
         });
 
+        //When page is fully loaded, fetch blocked email list and full inbox
         document.addEventListener('DOMContentLoaded', () => {
             loadBlockedEmails();
             loadInbox();

@@ -90,8 +90,11 @@
     <script>
         async function connectOutlook() {
             try {
+                //Calls Flask route
                 const res = await fetch("/outlook/auth");
+                //Gets url microsoft login screen
                 const data = await res.json();
+                //If microsoft url obtained, user is redirected to login page
                 if (data.url) {
                     window.location.href = data.url;
                 } else {

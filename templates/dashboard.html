@@ -263,7 +263,8 @@
                 style="margin-top:24px; background:#fff; border-radius:12px; padding:16px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
                 <h2 style="margin:0 0 12px 0; font-size:18px;">Manual Spam Check</h2>
                 <p style="margin:0 0 8px 0; color:#666;">
-                    Paste an email body and run a quick spam check. This tool only analyzes the text and does not change the dashboard tiles.
+                    Paste an email body and run a quick spam check. This tool only analyzes the text and does not change
+                    the dashboard tiles.
                 </p>
 
                 <textarea id="emailText" rows="6"
@@ -326,82 +327,88 @@
         </div>
     </div>
 
- <script>
-    // ---------------------------
-    // Helper: update tiles from /api/stats
-    // ---------------------------
-    async function refreshTilesFromStats() {
-        try {
-            const res = await fetch("/api/stats");
-            if (!res.ok) {
-                console.warn("Stats endpoint returned:", res.status);
-                return;
-            }
-            const d = await res.json();
+    <script>
+        // Helper: update tiles from /api/stats
+        async function refreshTilesFromStats() {
+            try {
+                const res = await fetch("/api/stats");
+                if (!res.ok) {
+                    console.warn("Stats endpoint returned:", res.status);
+                    return;
+                }
+                const d = await res.json();
 
-            const g = id => document.getElementById(id);
+                const g = id => document.getElementById(id);
 
-            if (g("emails-scanned") && d.total_scanned !== undefined) {
-                g("emails-scanned").textContent = d.total_scanned;
+                //Checks if tile and value from database exists 
+                if (g("emails-scanned") && d.total_scanned !== undefined) {
+                    g("emails-scanned").textContent = d.total_scanned;
+                }
+                if (g("total-spam") && d.total_spam !== undefined) {
+                    g("total-spam").textContent = d.total_spam;
+                }
+                if (g("last-scan-time") && d.last_scan_time !== undefined) {
+                    g("last-scan-time").textContent = d.last_scan_time;
+                }
+                if (g("avg-confidence") && d.average_confidence !== undefined) {
+                    const pct = Number(d.average_confidence).toFixed(1) + "%";
+                    g("avg-confidence").textContent = pct;
+                }
+            } catch (err) {
+                console.error("Error fetching /api/stats:", err);
             }
-            if (g("total-spam") && d.total_spam !== undefined) {
-                g("total-spam").textContent = d.total_spam;
-            }
-            if (g("last-scan-time") && d.last_scan_time !== undefined) {
-                g("last-scan-time").textContent = d.last_scan_time;
-            }
-            if (g("avg-confidence") && d.average_confidence !== undefined) {
-                const pct = Number(d.average_confidence).toFixed(1) + "%";
-                g("avg-confidence").textContent = pct;
-            }
-        } catch (err) {
-            console.error("Error fetching /api/stats:", err);
         }
-    }
 
-    // ---------------------------
-    // Live inbox list from /api/outlook/messages
-    // ---------------------------
-    async function loadInboxList() {
-        const tbody = document.getElementById("inbox-body");
-        if (!tbody) return;
+        // Live inbox list from /api/outlook/messages
+        async function loadInboxList() {
+            const tbody = document.getElementById("inbox-body");
+            if (!tbody) return;
 
-        try {
-            const res = await fetch("/api/outlook/messages");
-            const data = await res.json();
+            try {
+                const res = await fetch("/api/outlook/messages");
+                const data = await res.json();
 
-            if (!res.ok || !data.messages) {
-                tbody.innerHTML = `
+                if (!res.ok || !data.messages) {
+                    tbody.innerHTML = `
                     <tr><td colspan="5" style="text-align:center; color:#888; font-size:13px;">
                         Unable to load inbox messages.
                     </td></tr>`;
-                console.warn("Error loading messages:", data);
-                return;
-            }
+                    console.warn("Error loading messages:", data);
+                    return;
+                }
 
-            const msgs = data.messages;
-            if (!msgs.length) {
-                tbody.innerHTML = `
+                const msgs = data.messages;
+                //If inbox is empty, display message, stop the function
+                if (!msgs.length) {
+                    tbody.innerHTML = `
                     <tr><td colspan="5" style="text-align:center; color:#888; font-size:13px;">
                         No messages found in this inbox.
                     </td></tr>`;
-                return;
-            }
+                    return;
+                }
 
-            tbody.innerHTML = ""; // clear loading row
+                tbody.innerHTML = ""; // clear loading row --> "Loading inbox"
 
-            msgs.forEach(m => {
-                const tr = document.createElement("tr");
+                msgs.forEach(m => {
+                    //For each new message create a new table row
+                    const tr = document.createElement("tr");
 
-                const from = m.from || "(unknown)";
-                const subject = m.subject || "(no subject)";
-                const received = m.received || "";
-                const prob = m.prob_spam !== undefined
-                    ? (m.prob_spam * 100).toFixed(1) + "%"
-                    : "–";
-                const isSpam = !!m.is_spam;
+                    //Prevents blank tiles 
+                    //If there is a sender, subject and recieve show it 
+                    //If not, display message
+                    const from = m.from || "(unknown)";
+                    const subject = m.subject || "(no subject)";
+                    const received = m.received || "";
+                    //Turns prob_spam to a percent i.e. 0.82--> 82%
+                    const prob = m.prob_spam !== undefined
+                        ? (m.prob_spam * 100).toFixed(1) + "%"
+                        : "–";
+                    //Converts to boolean 
+                    //m.is_spam = 1 or 0
+                    const isSpam = !!m.is_spam;
 
-                tr.innerHTML = `
+                    //Create a header row
+                    tr.innerHTML = `
                     <td>${from}</td>
                     <td>${subject}</td>
                     <td>${received}</td>
@@ -412,64 +419,68 @@
                     </td>
                     <td>${prob}</td>
                 `;
-                tbody.appendChild(tr);
-            });
+                    //Add a new row every email
+                    tbody.appendChild(tr);
+                });
 
-        } catch (err) {
-            console.error("Error loading inbox messages:", err);
-            tbody.innerHTML = `
+            } catch (err) {
+                console.error("Error loading inbox messages:", err);
+                tbody.innerHTML = `
                 <tr><td colspan="5" style="text-align:center; color:#888; font-size:13px;">
                     Error loading inbox messages.
                 </td></tr>`;
+            }
         }
-    }
-
-    // ---------------------------
-    // Initial load: refresh tiles + inbox
-    // ---------------------------
-    document.addEventListener("DOMContentLoaded", async () => {
-        await refreshTilesFromStats();
-        await loadInboxList();
-    });
-
-    // ---------------------------
-    // Manual Scan & Log button
-    // ---------------------------
-    const $text = document.getElementById("emailText");
-    const $thr = document.getElementById("threshold");
-    const $stat = document.getElementById("status");
-
-document.getElementById("btnScan").addEventListener("click", async () => {
-    const text = ($text.value || "").trim();
-    const threshold = parseFloat($thr.value || "0.5");
-    if (!text) {
-        $stat.textContent = "Please paste some text.";
-        return;
-    }
-
-    $stat.textContent = "Scanning…";
-    try {
-        const res = await fetch("/api/scan", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text, threshold })
+        // Initial load: when the browser has finished loading tiles and inbox list can load
+        document.addEventListener("DOMContentLoaded", async () => {
+            await refreshTilesFromStats();
+            await loadInboxList();
         });
-        const out = await res.json();
 
-        if (!out.success) {
-            $stat.textContent = out.error || "Error scanning text.";
-            return;
-        }
+        // Manual Scan & Log button
+        //$ naming style for DOM elements
+        const $text = document.getElementById("emailText");
+        const $thr = document.getElementById("threshold");
+        const $stat = document.getElementById("status");
 
-        const pct = (out.model_output.prob_spam * 100).toFixed(1);
-        const label = out.model_output.label ? "SPAM" : "HAM";
-        $stat.textContent = `Result: ${pct}% → ${label}`;
-    } catch {
-        $stat.textContent = "Error scanning text.";
-    }
-});
+        //Run after user presses button
+        document.getElementById("btnScan").addEventListener("click", async () => {
+            //Reads whatever user types and trims
+            const text = ($text.value || "").trim();
+            //Converts thresholder slider value from string to number
+            //0.5 default value
+            const threshold = parseFloat($thr.value || "0.5");
+            if (!text) {
+                $stat.textContent = "Please paste some text.";
+                return;
+            }
 
-</script>
+            $stat.textContent = "Scanning…";
+            try {
+                //Send text to api/scan
+                const res = await fetch("/api/scan", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text, threshold })
+                });
+                const out = await res.json();
+
+                if (!out.success) {
+                    $stat.textContent = out.error || "Error scanning text.";
+                    return;
+                }
+                //Convert probability from ML to percentage
+                const pct = (out.model_output.prob_spam * 100).toFixed(1);
+                //Apply SPAM or HAM label
+                const label = out.model_output.label ? "SPAM" : "HAM";
+                //Display result to user
+                $stat.textContent = `Result: ${pct}% → ${label}`;
+            } catch {
+                $stat.textContent = "Error scanning text.";
+            }
+        });
+
+    </script>
 
 </body>
 </html>

@@ -9,7 +9,7 @@ __pycache__/
 # ===== Flask/ML Artifacts =====
 *.joblib
 *.pkl
-*.accdb        # Access database files (they’re large + local)
+*.accdb        
 instance/
 *.sqlite3
 *.db
