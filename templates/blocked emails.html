@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -132,38 +133,6 @@
             background: #c0392b;
         }
 
-        .scan-section {
-            background: #e8f5e9;
-            padding: 25px;
-            border-radius: 10px;
-            margin-bottom: 30px;
-            border-left: 4px solid #4caf50;
-        }
-
-        .scan-section h2 {
-            color: #2e7d32;
-            margin-bottom: 15px;
-            font-size: 1.3em;
-        }
-
-        .scan-actions {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 15px;
-            margin-top: 15px;
-        }
-
-        .scan-btn {
-            background: #4caf50;
-            color: white;
-            padding: 15px;
-            text-align: center;
-        }
-
-        .scan-btn:hover:not(:disabled) {
-            background: #45a049;
-        }
-
         .list-section {
             margin-top: 20px;
         }
@@ -215,7 +184,6 @@
 
         .email-item:hover {
             border-color: #667eea;
-            transform: translateX(5px);
         }
 
         .email-info {
@@ -234,16 +202,6 @@
             margin-top: 5px;
         }
 
-        .outlook-label {
-            display: inline-block;
-            background: #0078d4;
-            color: white;
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-size: 0.75em;
-            margin-left: 8px;
-        }
-
         .manual-label {
             display: inline-block;
             background: #6c757d;
@@ -254,17 +212,20 @@
             margin-left: 8px;
         }
 
-        .empty-state {
-            text-align: center;
-            padding: 50px 20px;
-            color: #999;
+        .inbox-label {
+            display: inline-block;
+            background: #0078d4;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75em;
+            margin-left: 8px;
         }
 
-        .empty-state svg {
-            width: 80px;
-            height: 80px;
-            margin-bottom: 20px;
-            opacity: 0.5;
+        .empty-state {
+            text-align: center;
+            padding: 30px 20px;
+            color: #999;
         }
 
         .message {
@@ -302,31 +263,11 @@
                 opacity: 0;
                 transform: translateY(-10px);
             }
+
             to {
                 opacity: 1;
                 transform: translateY(0);
             }
-        }
-
-        .connection-status {
-            padding: 12px 20px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .connection-status.connected {
-            background: #d4edda;
-            border: 2px solid #c3e6cb;
-            color: #155724;
-        }
-
-        .connection-status.disconnected {
-            background: #fff3cd;
-            border: 2px solid #ffc107;
-            color: #856404;
         }
 
         @media (max-width: 768px) {
@@ -341,49 +282,28 @@
         }
     </style>
 </head>
+
 <body>
     <div class="container">
         <div class="header">
             <div class="header-left">
                 <h1>🚫 Manage Blocked Emails</h1>
-                <p>Add, remove, and scan for suspicious senders</p>
+                <p>Add and view blocked senders, plus see your full inbox.</p>
             </div>
             <div class="header-actions">
-                <button class="btn-secondary" onclick="goToConnect()">← Back to Connection</button>
+                <button class="btn-secondary" onclick="goToDashboard()">← Back to Dashboard</button>
             </div>
         </div>
 
         <div class="content">
             <div id="message" class="message"></div>
 
-            <!-- Connection Status -->
-            <div id="connectionStatus" class="connection-status disconnected">
-                <span id="statusText">⚠️ Not connected to Outlook - Scanning features disabled</span>
-                <button class="btn-secondary" onclick="goToConnect()">Connect Now</button>
-            </div>
-
-            <!-- Scan Section (only if connected) -->
-            <div class="scan-section" id="scanSection" style="display: none;">
-                <h2>📧 Scan Your Inbox</h2>
-                <p style="margin-bottom: 15px; color: #555;">Use Outlook API to automatically detect and block suspicious emails</p>
-                <div class="scan-actions">
-                    <button class="btn-primary scan-btn" onclick="scanInbox()">
-                        📥 Quick Scan<br><small>Last 50 emails</small>
-                    </button>
-                    <button class="btn-primary scan-btn" onclick="advancedScan()">
-                        🎯 Advanced Scan<br><small>AI spam detection</small>
-                    </button>
-                    <button class="btn-primary scan-btn" onclick="showCheckSender()">
-                        🔍 Check Sender<br><small>Verify status</small>
-                    </button>
-                </div>
-            </div>
-
             <!-- Manual Add Section -->
             <div class="add-section">
                 <h2>Add Blocked Email</h2>
                 <div class="input-group">
-                    <input type="email" id="emailInput" placeholder="Enter email address (e.g., spam@example.com)" required>
+                    <input type="email" id="emailInput" placeholder="Enter email address (e.g., spam@example.com)"
+                        required>
                     <button class="btn-primary" onclick="addEmail()">Add Email</button>
                 </div>
             </div>
@@ -394,18 +314,8 @@
                     Blocked Emails
                     <span class="count-badge" id="emailCount">0</span>
                 </h2>
-                
-                <!-- List Management Buttons -->
+
                 <div class="list-management">
-                    <button class="btn-primary" onclick="searchBlockedEmails()">
-                        🔍 Search
-                    </button>
-                    <button class="btn-primary" onclick="exportBlockedList()">
-                        📥 Export
-                    </button>
-                    <button class="btn-primary" onclick="importBlockedList()">
-                        📤 Import
-                    </button>
                     <button class="btn-danger" onclick="clearAllBlocked()">
                         🗑️ Clear All
                     </button>
@@ -413,103 +323,94 @@
 
                 <ul class="email-list" id="emailList">
                     <div class="empty-state">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                        </svg>
                         <p>No blocked emails yet. Add one above to get started.</p>
+                    </div>
+                </ul>
+            </div>
+
+            <!-- Full Inbox List -->
+            <div class="list-section" style="margin-top: 40px;">
+                <h2>
+                    Full Outlook Inbox
+                </h2>
+                <ul class="email-list" id="inboxList">
+                    <div class="empty-state" id="inboxEmpty">
+                        <p>Loading inbox…</p>
                     </div>
                 </ul>
             </div>
         </div>
     </div>
 
-    <!-- Microsoft Authentication Library (for API calls) -->
-    <script src="https://alcdn.msauth.net/browser/2.32.2/js/msal-browser.min.js"></script>
-
     <script>
-        // Check connection status
-        const accessToken = sessionStorage.getItem('outlookAccessToken');
-        const userEmail = sessionStorage.getItem('outlookUserEmail');
-        const isConnected = !!(accessToken && userEmail);
-
-        // Update UI based on connection
-        if (isConnected) {
-            document.getElementById('connectionStatus').className = 'connection-status connected';
-            document.getElementById('statusText').textContent = `✅ Connected as ${userEmail}`;
-            document.getElementById('scanSection').style.display = 'block';
+        function goToDashboard() {
+            window.location.href = '/dashboard';
         }
 
-        // Navigate to connect page
-        function goToConnect() {
-            window.location.href = '/connect';
-        }
-
-        // Show message
         function showMessage(text, type) {
             const messageEl = document.getElementById('message');
             messageEl.textContent = text;
             messageEl.className = `message ${type} show`;
             setTimeout(() => {
                 messageEl.classList.remove('show');
-            }, 5000);
+            }, 4000);
         }
 
-        // Load blocked emails from backend
-        async function loadEmails() {
-            try {
-                const response = await fetch('/api/blocked-emails');
-                const emails = await response.json();
-                displayEmails(emails);
-            } catch (error) {
-                console.error('Error loading emails:', error);
-                showMessage('Error loading blocked emails', 'error');
-            }
-        }
-
-        // Display emails in the list
-        function displayEmails(emails) {
-            const listEl = document.getElementById('emailList');
-            document.getElementById('emailCount').textContent = emails.length;
-            
-            if (emails.length === 0) {
-                listEl.innerHTML = `
-                    <div class="empty-state">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                        </svg>
-                        <p>No blocked emails yet. Add one above to get started.</p>
-                    </div>
-                `;
-            } else {
-                listEl.innerHTML = emails.map(item => `
-                    <li class="email-item">
-                        <div class="email-info">
-                            <div class="email-address">
-                                ${escapeHtml(item.email)}
-                                ${item.source === 'outlook-scan' || item.source === 'advanced-scan' ? '<span class="outlook-label">OUTLOOK</span>' : '<span class="manual-label">MANUAL</span>'}
-                            </div>
-                            <div class="email-date">Added: ${item.added_at}</div>
-                        </div>
-                        <button class="btn-danger" onclick="removeEmail('${escapeHtml(item.email)}')">Remove</button>
-                    </li>
-                `).join('');
-            }
-        }
-
-        // Escape HTML
         function escapeHtml(text) {
             const div = document.createElement('div');
             div.textContent = text;
             return div.innerHTML;
         }
 
-        // Validate email
         function validateEmail(email) {
             const pattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
             return pattern.test(email);
         }
 
-        // Add email
+        async function loadBlockedEmails() {
+            try {
+                const response = await fetch('/api/blocked-emails');
+                if (!response.ok) {
+                    showMessage('Error loading blocked emails', 'error');
+                    return;
+                }
+                const emails = await response.json();
+                displayBlockedEmails(emails);
+            } catch (error) {
+                console.error('Error loading blocked emails:', error);
+                showMessage('Error loading blocked emails', 'error');
+            }
+        }
+
+    function displayBlockedEmails(emails) {
+        const listEl = document.getElementById('emailList');
+        document.getElementById('emailCount').textContent = emails.length;
+
+        if (!emails.length) {
+            listEl.innerHTML = `
+                <div class="empty-state">
+                    <p>No blocked emails yet. Add one above to get started.</p>
+                </div>
+            `;
+            return;
+        }
+
+        listEl.innerHTML = emails.map(item => `
+            <li class="email-item">
+                <div class="email-info">
+                    <div class="email-address">
+                        ${escapeHtml(item.email)}
+                        <span class="manual-label">MANUAL</span>
+                    </div>
+                    <div class="email-date">
+                        Added: ${escapeHtml(item.added_at || '')}
+                    </div>
+                </div>
+                <button class="btn-danger" onclick="removeEmail('${escapeHtml(item.email)}')">Remove</button>
+            </li>
+        `).join('');
+    }
+
         async function addEmail() {
             const input = document.getElementById('emailInput');
             const email = input.value.trim().toLowerCase();
@@ -532,19 +433,18 @@
                     },
                     body: JSON.stringify({
                         email: email,
-                        added_at: new Date().toLocaleString(),
-                        source: 'manual'
+                        added_at: new Date().toLocaleString()
                     })
                 });
 
                 const result = await response.json();
 
                 if (response.ok) {
-                    showMessage(`${email} has been blocked`, 'success');
+                    showMessage(result.message || `${email} has been blocked`, 'success');
                     input.value = '';
-                    loadEmails();
+                    loadBlockedEmails();
                 } else {
-                    showMessage(result.message, 'error');
+                    showMessage(result.message || 'Error adding email', 'error');
                 }
             } catch (error) {
                 console.error('Error adding email:', error);
@@ -552,7 +452,6 @@
             }
         }
 
-        // Remove email
         async function removeEmail(email) {
             if (!confirm(`Remove ${email} from blocked list?`)) {
                 return;
@@ -562,14 +461,13 @@
                 const response = await fetch(`/api/blocked-emails/${encodeURIComponent(email)}`, {
                     method: 'DELETE'
                 });
-
                 const result = await response.json();
 
                 if (response.ok) {
-                    showMessage(`${email} has been removed`, 'success');
-                    loadEmails();
+                    showMessage(result.message || `${email} has been removed`, 'success');
+                    loadBlockedEmails();
                 } else {
-                    showMessage(result.message, 'error');
+                    showMessage(result.message || 'Error removing email', 'error');
                 }
             } catch (error) {
                 console.error('Error removing email:', error);
@@ -577,184 +475,78 @@
             }
         }
 
-        // Export blocked list
-        async function exportBlockedList() {
-            try {
-                const response = await fetch('/api/blocked-emails');
-                const emails = await response.json();
+async function clearAllBlocked() {
+    if (!confirm('Are you sure you want to clear all blocked emails?')) {
+        return;
+    }
 
-                if (emails.length === 0) {
-                    showMessage('No blocked emails to export', 'error');
+    try {
+        const clearRes = await fetch('/api/blocked-emails/clear', { method: 'POST' });
+
+        if (clearRes.ok) {
+            showMessage('All blocked emails have been cleared', 'success');
+            loadBlockedEmails();
+        } else {
+            showMessage('Error clearing blocked emails', 'error');
+        }
+    } catch (error) {
+        console.error('Error clearing emails:', error);
+        showMessage('Error clearing emails', 'error');
+    }
+}
+
+        async function loadInbox() {
+            const listEl = document.getElementById('inboxList');
+            const emptyEl = document.getElementById('inboxEmpty');
+
+            try {
+                const response = await fetch('/api/outlook/all_messages');
+                const data = await response.json();
+
+                if (!response.ok || data.error) {
+                    emptyEl.innerHTML = `<p>Unable to load inbox: ${data.error || 'Unknown error'}</p>`;
                     return;
                 }
 
-                const dataStr = JSON.stringify(emails, null, 2);
-                const dataBlob = new Blob([dataStr], {type: 'application/json'});
-                const url = URL.createObjectURL(dataBlob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `blocked-emails-${new Date().toISOString().split('T')[0]}.json`;
-                link.click();
-                URL.revokeObjectURL(url);
-                showMessage('Blocked list exported successfully', 'success');
-            } catch (error) {
-                console.error('Error exporting:', error);
-                showMessage('Error exporting list', 'error');
-            }
-        }
-
-        // Import blocked list
-        function importBlockedList() {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = 'application/json';
-            input.onchange = async function(e) {
-                const file = e.target.files[0];
-                if (!file) return;
-
-                const reader = new FileReader();
-                reader.onload = async function(event) {
-                    try {
-                        const imported = JSON.parse(event.target.result);
-                        if (!Array.isArray(imported)) {
-                            showMessage('Invalid file format', 'error');
-                            return;
-                        }
-
-                        let addedCount = 0;
-                        for (const item of imported) {
-                            if (item.email) {
-                                try {
-                                    const response = await fetch('/api/blocked-emails', {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify(item)
-                                    });
-                                    if (response.ok) addedCount++;
-                                } catch (err) {
-                                    console.error('Error importing item:', err);
-                                }
-                            }
-                        }
-
-                        loadEmails();
-                        showMessage(`Imported ${addedCount} new blocked email(s)`, 'success');
-                    } catch (err) {
-                        showMessage('Error importing file: ' + err.message, 'error');
-                    }
-                };
-                reader.readAsText(file);
-            };
-            input.click();
-        }
-
-        // Clear all
-        async function clearAllBlocked() {
-            const response = await fetch('/api/blocked-emails');
-            const emails = await response.json();
-
-            if (emails.length === 0) {
-                showMessage('No blocked emails to clear', 'info');
-                return;
-            }
-
-            if (!confirm(`Are you sure you want to remove all ${emails.length} blocked email(s)?`)) {
-                return;
-            }
-
-            try {
-                const response = await fetch('/api/blocked-emails/clear', {
-                    method: 'POST'
-                });
-
-                if (response.ok) {
-                    showMessage('All blocked emails have been cleared', 'success');
-                    loadEmails();
+                const messages = data.messages || [];
+                if (!messages.length) {
+                    emptyEl.innerHTML = '<p>No emails found in this inbox.</p>';
+                    return;
                 }
+
+                emptyEl.remove();
+
+                listEl.innerHTML = messages.map(m => `
+                    <li class="email-item">
+                        <div class="email-info">
+                            <div class="email-address">
+                                ${escapeHtml(m.subject || '(no subject)')}
+                                <span class="inbox-label">INBOX</span>
+                            </div>
+                            <div class="email-date">
+                                From: ${escapeHtml(m.from || 'Unknown')} • Received: ${escapeHtml(m.received || '')}
+                            </div>
+                        </div>
+                    </li>
+                `).join('');
             } catch (error) {
-                console.error('Error clearing emails:', error);
-                showMessage('Error clearing emails', 'error');
+                console.error('Error loading inbox:', error);
+                emptyEl.innerHTML = '<p>Error loading inbox.</p>';
             }
         }
 
-        // Search emails
-        async function searchBlockedEmails() {
-            const query = prompt('Search blocked emails:');
-            if (!query) return;
-
-            try {
-                const response = await fetch('/api/blocked-emails');
-                const emails = await response.json();
-                const results = emails.filter(item => 
-                    item.email.toLowerCase().includes(query.toLowerCase())
-                );
-
-                if (results.length === 0) {
-                    showMessage(`No results found for "${query}"`, 'info');
-                    loadEmails();
-                } else {
-                    showMessage(`Found ${results.length} result(s) for "${query}"`, 'success');
-                    displayEmails(results);
-                }
-            } catch (error) {
-                console.error('Error searching:', error);
-                showMessage('Error searching emails', 'error');
-            }
-        }
-
-        // Scan inbox (requires connection)
-        async function scanInbox() {
-            if (!isConnected) {
-                showMessage('Please connect to Outlook first', 'error');
-                return;
-            }
-            showMessage('Scan feature requires Microsoft Graph API implementation', 'info');
-        }
-
-        // Advanced scan
-        async function advancedScan() {
-            if (!isConnected) {
-                showMessage('Please connect to Outlook first', 'error');
-                return;
-            }
-            showMessage('Advanced scan feature requires Microsoft Graph API implementation', 'info');
-        }
-
-        // Check sender
-        function showCheckSender() {
-            if (!isConnected) {
-                showMessage('Please connect to Outlook first', 'error');
-                return;
-            }
-            
-            const email = prompt('Enter email address to check:');
-            if (!email) return;
-
-            fetch('/api/blocked-emails')
-                .then(response => response.json())
-                .then(emails => {
-                    const blocked = emails.find(item => item.email === email.toLowerCase());
-                    if (blocked) {
-                        showMessage(`✅ ${email} is in your blocked list (added ${blocked.added_at})`, 'info');
-                    } else {
-                        showMessage(`${email} is not blocked`, 'info');
-                    }
-                })
-                .catch(error => {
-                    console.error('Error checking sender:', error);
-                    showMessage('Error checking sender', 'error');
-                });
-        }
-
-        // Event listener for Enter key
-        document.getElementById('emailInput').addEventListener('keypress', function(e) {
+        document.getElementById('emailInput').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') {
+                e.preventDefault();
                 addEmail();
             }
         });
 
-        // Load emails on page load
-        loadEmails();
+        document.addEventListener('DOMContentLoaded', () => {
+            loadBlockedEmails();
+            loadInbox();
+        });
     </script>
 </body>
+
 </html>

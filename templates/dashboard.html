@@ -66,11 +66,11 @@
             max-width: 1200px;
         }
 
-        .main-left > * + * {
+        .main-left>*+* {
             margin-top: 24px;
         }
 
-        .main-right > * + * {
+        .main-right>*+* {
             margin-top: 24px;
         }
 
@@ -206,13 +206,13 @@
             <div class="dashboard-grid">
                 <div class="tile">
                     <div class="tile-icon">📧</div>
-                    <div class="tile-label">Total Scanned</div>
+                    <div class="tile-label">Total Emails Scanned</div>
                     <div class="tile-value" id="emails-scanned">{{ total_scanned }}</div>
                 </div>
 
                 <div class="tile">
                     <div class="tile-icon">🚫</div>
-                    <div class="tile-label">Total Spam</div>
+                    <div class="tile-label">Spam Detected</div>
                     <div class="tile-value" id="total-spam">{{ total_spam }}</div>
                 </div>
 
@@ -224,7 +224,7 @@
 
                 <div class="tile">
                     <div class="tile-icon">📈</div>
-                    <div class="tile-label">Average Confidence</div>
+                    <div class="tile-label">Average Confidence Score</div>
                     <div class="tile-value" id="avg-confidence">{{ average_confidence }}%</div>
                 </div>
             </div>
@@ -233,7 +233,7 @@
             <section class="inbox-section">
                 <h2 style="margin:0 0 8px 0; font-size:18px;">Live Inbox (Outlook)</h2>
                 <p style="margin:0 0 8px 0; color:#666; font-size:13px;">
-                    Showing recent messages pulled from the connected Outlook inbox, with our spam model’s prediction.
+                    Showing recent messages pulled your Outlook inbox, classified by the spam-detection model.
                 </p>
 
                 <div class="inbox-table-wrapper">
@@ -263,7 +263,7 @@
                 style="margin-top:24px; background:#fff; border-radius:12px; padding:16px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
                 <h2 style="margin:0 0 12px 0; font-size:18px;">Manual Spam Check</h2>
                 <p style="margin:0 0 8px 0; color:#666;">
-                    Paste an email body and run a scan. The result will be logged and the dashboard tiles will update.
+                    Paste an email body and run a quick spam check. This tool only analyzes the text and does not change the dashboard tiles.
                 </p>
 
                 <textarea id="emailText" rows="6"
@@ -278,7 +278,7 @@
 
                     <button id="btnScan"
                         style="padding:10px 14px; border:none; border-radius:8px; background:#10b981; color:#fff; font-weight:600; cursor:pointer;">
-                        Scan &amp; Log (update dashboard)
+                        Scan
                     </button>
 
                     <span id="status" style="margin-left:auto; color:#444;"></span>
@@ -296,16 +296,14 @@
                     <div
                         style="background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
                         <h3 style="margin:0 0 8px 0; font-size:16px;">Your Inbox: Spam vs Not Spam</h3>
-                        <img src="/charts/inbox_summary.png" style="width:100%; border-radius:8px;"
-                            alt="Inbox Summary">
+                        <img src="/charts/inbox_summary.png" style="width:100%; border-radius:8px;" alt="Inbox Summary">
                     </div>
 
                     <!-- ROC -->
                     <div
                         style="background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.06);">
                         <h3 style="margin:0 0 8px 0; font-size:16px;">ROC Curve</h3>
-                        <img id="rocImg" src="/charts/roc.png" style="width:100%; border-radius:8px;"
-                            alt="ROC Curve">
+                        <img id="rocImg" src="/charts/roc.png" style="width:100%; border-radius:8px;" alt="ROC Curve">
                     </div>
 
                     <!-- Precision–Recall -->
@@ -328,162 +326,150 @@
         </div>
     </div>
 
-    <script>
-        // ---------------------------
-        // Helper: update tiles from /api/stats
-        // ---------------------------
-        async function refreshTilesFromStats() {
-            try {
-                const res = await fetch("/api/stats");
-                if (!res.ok) {
-                    console.warn("Stats endpoint returned:", res.status);
-                    return;
-                }
-                const d = await res.json();
-
-                const g = id => document.getElementById(id);
-
-                if (g("emails-scanned") && d.total_scanned !== undefined) {
-                    g("emails-scanned").textContent = d.total_scanned;
-                }
-                if (g("total-spam") && d.total_spam !== undefined) {
-                    g("total-spam").textContent = d.total_spam;
-                }
-                if (g("last-scan-time") && d.last_scan_time !== undefined) {
-                    g("last-scan-time").textContent = d.last_scan_time;
-                }
-                if (g("avg-confidence") && d.average_confidence !== undefined) {
-                    g("avg-confidence").textContent = d.average_confidence.toFixed(2) + "%";
-                }
-            } catch (err) {
-                console.error("Error refreshing stats:", err);
+ <script>
+    // ---------------------------
+    // Helper: update tiles from /api/stats
+    // ---------------------------
+    async function refreshTilesFromStats() {
+        try {
+            const res = await fetch("/api/stats");
+            if (!res.ok) {
+                console.warn("Stats endpoint returned:", res.status);
+                return;
             }
+            const d = await res.json();
+
+            const g = id => document.getElementById(id);
+
+            if (g("emails-scanned") && d.total_scanned !== undefined) {
+                g("emails-scanned").textContent = d.total_scanned;
+            }
+            if (g("total-spam") && d.total_spam !== undefined) {
+                g("total-spam").textContent = d.total_spam;
+            }
+            if (g("last-scan-time") && d.last_scan_time !== undefined) {
+                g("last-scan-time").textContent = d.last_scan_time;
+            }
+            if (g("avg-confidence") && d.average_confidence !== undefined) {
+                const pct = Number(d.average_confidence).toFixed(1) + "%";
+                g("avg-confidence").textContent = pct;
+            }
+        } catch (err) {
+            console.error("Error fetching /api/stats:", err);
         }
+    }
 
-        // ---------------------------
-        // Live inbox list from /api/outlook/messages
-        // ---------------------------
-        async function loadInboxList() {
-            const tbody = document.getElementById("inbox-body");
-            if (!tbody) return;
+    // ---------------------------
+    // Live inbox list from /api/outlook/messages
+    // ---------------------------
+    async function loadInboxList() {
+        const tbody = document.getElementById("inbox-body");
+        if (!tbody) return;
 
-            try {
-                const res = await fetch("/api/outlook/messages");
-                const data = await res.json();
+        try {
+            const res = await fetch("/api/outlook/messages");
+            const data = await res.json();
 
-                if (!res.ok || !data.messages) {
-                    tbody.innerHTML = `
-                        <tr><td colspan="5" style="text-align:center; color:#888; font-size:13px;">
-                            Unable to load inbox messages.
-                        </td></tr>`;
-                    console.warn("Error loading messages:", data);
-                    return;
-                }
-
-                const msgs = data.messages;
-                if (!msgs.length) {
-                    tbody.innerHTML = `
-                        <tr><td colspan="5" style="text-align:center; color:#888; font-size:13px;">
-                            No messages found in this inbox.
-                        </td></tr>`;
-                    return;
-                }
-
-                tbody.innerHTML = ""; // clear loading row
-
-                msgs.forEach(m => {
-                    const tr = document.createElement("tr");
-
-                    const from = m.from || "(unknown)";
-                    const subject = m.subject || "(no subject)";
-                    const received = m.received || "";
-                    const prob = m.prob_spam !== undefined ? (m.prob_spam * 100).toFixed(1) + "%" : "–";
-                    const isSpam = !!m.is_spam;
-
-                    tr.innerHTML = `
-                        <td>${from}</td>
-                        <td>${subject}</td>
-                        <td>${received}</td>
-                        <td>
-                            <span class="${isSpam ? "tag-spam" : "tag-ham"}">
-                                ${isSpam ? "SPAM" : "HAM"}
-                            </span>
-                        </td>
-                        <td>${prob}</td>
-                    `;
-                    tbody.appendChild(tr);
-                });
-
-            } catch (err) {
-                console.error("Error loading inbox messages:", err);
+            if (!res.ok || !data.messages) {
                 tbody.innerHTML = `
                     <tr><td colspan="5" style="text-align:center; color:#888; font-size:13px;">
-                        Error loading inbox messages.
+                        Unable to load inbox messages.
                     </td></tr>`;
-            }
-        }
-
-        // ---------------------------
-        // Automatic Outlook scan on load
-        // ---------------------------
-        async function runOutlookScanAndRefresh() {
-            try {
-                // 1) Kick off Outlook inbox scan (runs ML, updates stats)
-                const scanRes = await fetch("/api/outlook/scan", {
-                    method: "POST"
-                });
-                const scanData = await scanRes.json();
-                if (!scanRes.ok || !scanData.success) {
-                    console.warn("Outlook scan failed:", scanData);
-                }
-            } catch (err) {
-                console.error("Error calling /api/outlook/scan:", err);
-            }
-
-            // 2) Refresh dashboard tiles from /api/stats
-            await refreshTilesFromStats();
-
-            // 3) Load live inbox table from /api/outlook/messages
-            await loadInboxList();
-        }
-
-        document.addEventListener("DOMContentLoaded", runOutlookScanAndRefresh);
-
-        // ---------------------------
-        // Manual Scan & Log button
-        // ---------------------------
-        const $text = document.getElementById("emailText");
-        const $thr = document.getElementById("threshold");
-        const $stat = document.getElementById("status");
-
-        document.getElementById("btnScan").addEventListener("click", async () => {
-            const text = ($text.value || "").trim();
-            const threshold = parseFloat($thr.value || "0.5");
-            if (!text) {
-                $stat.textContent = "Please paste some text.";
+                console.warn("Error loading messages:", data);
                 return;
             }
 
-            $stat.textContent = "Scanning & logging…";
-            try {
-                const res = await fetch("/api/scan", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ text, threshold })
-                });
-                const out = await res.json();
-                const pct = (out.model_output.prob_spam * 100).toFixed(1);
-                const label = out.model_output.label ? "SPAM" : "HAM";
-                $stat.textContent = `Logged: ${pct}% → ${label}`;
-
-                // After manual scan, refresh tiles too
-                await refreshTilesFromStats();
-            } catch {
-                $stat.textContent = "Error scanning text.";
+            const msgs = data.messages;
+            if (!msgs.length) {
+                tbody.innerHTML = `
+                    <tr><td colspan="5" style="text-align:center; color:#888; font-size:13px;">
+                        No messages found in this inbox.
+                    </td></tr>`;
+                return;
             }
+
+            tbody.innerHTML = ""; // clear loading row
+
+            msgs.forEach(m => {
+                const tr = document.createElement("tr");
+
+                const from = m.from || "(unknown)";
+                const subject = m.subject || "(no subject)";
+                const received = m.received || "";
+                const prob = m.prob_spam !== undefined
+                    ? (m.prob_spam * 100).toFixed(1) + "%"
+                    : "–";
+                const isSpam = !!m.is_spam;
+
+                tr.innerHTML = `
+                    <td>${from}</td>
+                    <td>${subject}</td>
+                    <td>${received}</td>
+                    <td>
+                        <span class="${isSpam ? "tag-spam" : "tag-ham"}">
+                            ${isSpam ? "SPAM" : "HAM"}
+                        </span>
+                    </td>
+                    <td>${prob}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+        } catch (err) {
+            console.error("Error loading inbox messages:", err);
+            tbody.innerHTML = `
+                <tr><td colspan="5" style="text-align:center; color:#888; font-size:13px;">
+                    Error loading inbox messages.
+                </td></tr>`;
+        }
+    }
+
+    // ---------------------------
+    // Initial load: refresh tiles + inbox
+    // ---------------------------
+    document.addEventListener("DOMContentLoaded", async () => {
+        await refreshTilesFromStats();
+        await loadInboxList();
+    });
+
+    // ---------------------------
+    // Manual Scan & Log button
+    // ---------------------------
+    const $text = document.getElementById("emailText");
+    const $thr = document.getElementById("threshold");
+    const $stat = document.getElementById("status");
+
+document.getElementById("btnScan").addEventListener("click", async () => {
+    const text = ($text.value || "").trim();
+    const threshold = parseFloat($thr.value || "0.5");
+    if (!text) {
+        $stat.textContent = "Please paste some text.";
+        return;
+    }
+
+    $stat.textContent = "Scanning…";
+    try {
+        const res = await fetch("/api/scan", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text, threshold })
         });
-    </script>
+        const out = await res.json();
+
+        if (!out.success) {
+            $stat.textContent = out.error || "Error scanning text.";
+            return;
+        }
+
+        const pct = (out.model_output.prob_spam * 100).toFixed(1);
+        const label = out.model_output.label ? "SPAM" : "HAM";
+        $stat.textContent = `Result: ${pct}% → ${label}`;
+    } catch {
+        $stat.textContent = "Error scanning text.";
+    }
+});
+
+</script>
+
 </body>
-
 </html>
-

@@ -356,46 +356,12 @@
         // Handle form submission with loading state
         const loginForm = document.getElementById('loginForm');
         const loginBtn = document.getElementById('loginBtn');
-        const messageContainer = document.getElementById('messageContainer');
-
-        // Check for URL parameters for messages
-        const urlParams = new URLSearchParams(window.location.search);
-        const errorMsg = urlParams.get('error');
-        const successMsg = urlParams.get('success');
-
-        if (errorMsg) {
-            showMessage(decodeURIComponent(errorMsg), 'error');
-        }
-
-        if (successMsg) {
-            showMessage(decodeURIComponent(successMsg), 'success');
-        }
 
         loginForm.addEventListener('submit', function (e) {
             // Add loading state to button
             loginBtn.classList.add('loading');
             loginBtn.textContent = 'Signing in';
         });
-
-        function showMessage(message, type) {
-            const messageDiv = document.createElement('div');
-            messageDiv.className = type;
-            messageDiv.textContent = message;
-            messageContainer.appendChild(messageDiv);
-
-            // Auto-remove after 5 seconds
-            setTimeout(() => {
-                messageDiv.style.opacity = '0';
-                messageDiv.style.transition = 'opacity 0.5s';
-                setTimeout(() => messageDiv.remove(), 500);
-            }, 5000);
-        }
-
-        // For demonstration - remove in production
-        // This shows how the error would appear
-        // Uncomment to test:
-        // showMessage('Invalid username or password', 'error');
-        // showMessage('Account created successfully! Please sign in.', 'success');
     </script>
 </body>
 
